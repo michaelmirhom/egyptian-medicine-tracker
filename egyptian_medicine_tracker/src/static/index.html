@@ -347,6 +347,7 @@
         .alt-result td { padding: 4px 6px; border-bottom: 1px solid #eee; }
         .alt-save { color: #1e8449; font-weight: bold; }
         .alt-note { font-size: 0.8rem; color: #7f8c8d; margin-top: 6px; }
+        .alt-warn { background: #fff4e5; border: 1px solid #f0b35a; color: #7a4a00; border-radius: 8px; padding: 8px 10px; margin: 8px 0; font-size: 0.9em; }
 
         .dym-overlay { position: fixed; inset: 0; background: rgba(20, 20, 40, 0.55); display: flex; align-items: center; justify-content: center; z-index: 10000; opacity: 0; transition: opacity 0.25s ease; padding: 16px; }
         .dym-overlay.show { opacity: 1; }
@@ -849,6 +850,11 @@
                 noPriceData: 'No Egyptian price data to compare for this medicine.',
                 lowest: 'No cheaper option with the same ingredient ({a}) and strength. This is already the lowest price.',
                 sameIng: 'Same ingredient: <b>{a}</b>, strength {s}. This pack: {p} EGP for {u} pieces ({pu} each)',
+                fbUnknown: 'Strength is not in the data, so it was not checked. These have the same active ingredient and the same form. Check the strength on the box before switching.',
+                fbNoMatch: 'No product with the same strength was found. These have the same active ingredient and the same form but may have a different strength. Check the strength on each box before switching.',
+                fbNone: 'No cheaper product with the same active ingredient and form was found. This is already the lowest price.',
+                sameIngF: 'Same ingredient: <b>{a}</b>. This pack: {p} EGP for {u} pieces ({pu} each)',
+                sameIngFL: 'Same ingredient: <b>{a}</b>. This bottle: {p} EGP for {u} ml ({pu} EGP per ml)',
                 noteL: 'Same active ingredient, same strength and same form (suspension or syrup). Prices per ml. Check the bottle size and ask the doctor or pharmacist before switching.',
                 eachL: 'per ml', sameIngL: 'Same ingredient: <b>{a}</b>, strength {s}. This bottle: {p} EGP for {u} ml ({pu} EGP per ml)',
                 each: 'each', note: 'Same active ingredient and same strength. Prices per tablet or capsule. Check the pack size and ask the doctor or pharmacist before switching.',
@@ -882,6 +888,11 @@
                 noPriceData: 'لا توجد بيانات أسعار مصرية للمقارنة لهذا الدواء.',
                 lowest: 'لا يوجد بديل أرخص بنفس المادة الفعالة ({a}) ونفس التركيز. هذا هو أقل سعر.',
                 sameIng: 'نفس المادة الفعالة: <b>{a}</b>، التركيز {s}. هذه العبوة: {p} جنيه لعدد {u} ({pu} للواحدة)',
+                fbUnknown: 'التركيز غير موجود في البيانات لذلك لم يتم التحقق منه. هذه الأدوية لها نفس المادة الفعالة ونفس الشكل. تأكد من التركيز على العلبة قبل التبديل.',
+                fbNoMatch: 'لم يتم العثور على دواء بنفس التركيز. هذه الأدوية لها نفس المادة الفعالة ونفس الشكل وقد يختلف التركيز. تأكد من التركيز على كل علبة قبل التبديل.',
+                fbNone: 'لا يوجد دواء أرخص بنفس المادة الفعالة والشكل. هذا هو أقل سعر.',
+                sameIngF: 'نفس المادة الفعالة: <b>{a}</b>. هذه العبوة: {p} جنيه لعدد {u} ({pu} للواحدة)',
+                sameIngFL: 'نفس المادة الفعالة: <b>{a}</b>. هذه الزجاجة: {p} جنيه لحجم {u} مل ({pu} جنيه للمل)',
                 noteL: 'نفس المادة الفعالة ونفس التركيز ونفس الشكل (معلق أو شراب). الأسعار لكل مل. تأكد من حجم الزجاجة واسأل الطبيب أو الصيدلي قبل التبديل.',
                 eachL: 'للمل', sameIngL: 'نفس المادة الفعالة: <b>{a}</b>، التركيز {s}. هذه الزجاجة: {p} جنيه لحجم {u} مل ({pu} جنيه للمل)',
                 each: 'للواحدة', note: 'نفس المادة الفعالة ونفس التركيز. الأسعار لكل قرص أو كبسولة. تأكد من حجم العبوة واسأل الطبيب أو الصيدلي قبل التبديل.',
@@ -1104,6 +1115,10 @@
                     box.innerHTML = t('noPriceData');
                     return;
                 }
+                if (!d.alternatives.length && d.fallback) {
+                    box.innerHTML = '<div class="alt-warn">' + t('fbNone') + '</div>';
+                    return;
+                }
                 if (!d.alternatives.length) {
                     const reason = d.reason ? (/Strength/.test(d.reason) ? t('reasonStrength') : t('reasonPack')) : null;
                     box.innerHTML = reason ? escAlt(reason) : t('lowest', { a: escAlt(d.active) });
@@ -1111,9 +1126,11 @@
                 }
                 const me = d.searched;
                 const L = d.unit === 'ml';
-                box.innerHTML = '<div>' + t(L ? 'sameIngL' : 'sameIng', { a: escAlt(d.active), s: escAlt(d.strength.join(', ')), p: escAlt(me.price), u: me.units, pu: escAlt(me.price_per_unit) }) + '</div><table>' +
+                const F = !!d.fallback;
+                const warn = F ? '<div class="alt-warn">' + t(d.fallback === 'no_match' ? 'fbNoMatch' : 'fbUnknown') + '</div>' : '';
+                box.innerHTML = warn + '<div>' + t(F ? (L ? 'sameIngFL' : 'sameIngF') : (L ? 'sameIngL' : 'sameIng'), { a: escAlt(d.active), s: escAlt(d.strength.join(', ')), p: escAlt(me.price), u: me.units, pu: escAlt(me.price_per_unit) }) + '</div><table>' +
                     d.alternatives.map(a => '<tr><td>' + escAlt(a.name) + '<br><small>' + escAlt(a.company || '') + '</small></td><td>' + escAlt(a.price) + ' ' + t('egp') + ' / ' + a.units + (L ? ' ml' : '') + '</td><td>' + escAlt(a.price_per_unit) + ' ' + t(L ? 'eachL' : 'each') + '</td><td class="alt-save">-' + a.saving_percent + '%</td></tr>').join('') +
-                    '</table><div class="alt-note">' + escAlt(L ? t('noteL') : t('note')) + '</div>';
+                    '</table>' + (F ? '' : '<div class="alt-note">' + escAlt(L ? t('noteL') : t('note')) + '</div>');
             } catch (e) {
                 box.innerHTML = t('couldNot');
             }
