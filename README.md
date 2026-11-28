@@ -349,4 +349,8 @@ For support and questions:
 
 ---
 
-**🏥 Built with ❤️ for the Egyptian pharmaceutical community** 
+**🏥 Built with ❤️ for the Egyptian pharmaceutical community**
+
+## Data Credits
+
+Egyptian medicine data (names, prices, ingredients) comes from the [eg-drugs](https://github.com/mahmoudfalous/eg-drugs) database by mahmoudfalous, licensed CC-BY-4.0. Pharmaceutical usage information comes from DailyMed, RxNav and openFDA.
