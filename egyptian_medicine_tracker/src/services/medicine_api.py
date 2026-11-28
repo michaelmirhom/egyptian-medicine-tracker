@@ -17,7 +17,8 @@ class MedicinePriceAPI:
     """Service class to interact with the Egyptian Medicine Price API"""
     
     def __init__(self):
-        self.base_url = "https://moelshafey.xyz/API/MD"
+        # Egyptian drug data: eg-drugs (https://github.com/mahmoudfalous/eg-drugs), CC-BY-4.0
+        self.base_url = "https://eg-drugs-api.mahmoudfalous.workers.dev"
         self.headers = {
             "Accept": "application/json",
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
@@ -25,6 +26,18 @@ class MedicinePriceAPI:
         self.session = requests.Session()
         self.session.headers.update(self.headers)
     
+    @staticmethod
+    def _normalize(record: Dict) -> Dict:
+        """Add the legacy keys the app expects to an eg-drugs record."""
+        active = record.get('active') or ''
+        return {
+            **record,
+            'generic_name': active,
+            'components': [c.strip() for c in active.split('+') if c.strip()],
+            'desc': record.get('uses') or record.get('description') or '',
+            'image': None,
+        }
+
     def search_medicines(self, name: str) -> Tuple[bool, List[Dict], str]:
         """
         Search for medicines by name
@@ -36,29 +49,19 @@ class MedicinePriceAPI:
             Tuple[bool, List[Dict], str]: (success, products, error_message)
         """
         try:
-            # URL encode the medicine name
-            encoded_name = quote(name)
-            url = f"{self.base_url}/search.php"
-            print(f"[DEBUG] [search_medicines] Requesting: {url} with name='{name}' (encoded='{encoded_name}')")
+            url = f"{self.base_url}/v1/search"
+            print(f"[DEBUG] [search_medicines] Requesting: {url} with q='{name}'")
             
-            # NOTE: verify=False disables SSL verification due to invalid certificate on the API
-            response = self.session.get(url, params={"name": name}, timeout=10, verify=False)
+            response = self.session.get(url, params={"q": name, "limit": 10}, timeout=10)
             print(f"[DEBUG] [search_medicines] Response status: {response.status_code}")
             response.raise_for_status()
             
             data = response.json()
-            print(f"[DEBUG] [search_medicines] Response JSON: {data}")
-            
-            if data.get("error", True):
-                print(f"[DEBUG] [search_medicines] API Error: {data.get('message', 'Unknown error')}")
-                return False, [], f"API Error: {data.get('message', 'Unknown error')}"
-            
-            if data.get("code") != 200:
-                print(f"[DEBUG] [search_medicines] API returned code: {data.get('code')}")
-                return False, [], f"API returned code: {data.get('code')}"
-            
-            products = data.get("products", [])
+            products = [self._normalize(p) for p in data.get("results", [])]
             print(f"[DEBUG] [search_medicines] Found {len(products)} products.")
+            
+            if not products:
+                return False, [], "No medicines found"
             return True, products, ""
             
         except requests.exceptions.RequestException as e:
@@ -82,28 +85,17 @@ class MedicinePriceAPI:
             Tuple[bool, Dict, str]: (success, product_details, error_message)
         """
         try:
-            url = f"{self.base_url}/info.php"
-            print(f"[DEBUG] [get_medicine_details] Requesting: {url} with id='{medicine_id}'")
+            url = f"{self.base_url}/v1/drugs/{medicine_id}"
+            print(f"[DEBUG] [get_medicine_details] Requesting: {url}")
             
-            # NOTE: verify=False disables SSL verification due to invalid certificate on the API
-            response = self.session.get(url, params={"id": medicine_id}, timeout=10, verify=False)
+            response = self.session.get(url, timeout=10)
             print(f"[DEBUG] [get_medicine_details] Response status: {response.status_code}")
             response.raise_for_status()
             
             data = response.json()
-            print(f"[DEBUG] [get_medicine_details] Response JSON: {data}")
-            
-            if data.get("error", True):
-                print(f"[DEBUG] [get_medicine_details] API Error: {data.get('message', 'Unknown error')}")
-                return False, {}, f"API Error: {data.get('message', 'Unknown error')}"
-            
-            if data.get("code") != 200:
-                print(f"[DEBUG] [get_medicine_details] API returned code: {data.get('code')}")
-                return False, {}, f"API returned code: {data.get('code')}"
-            
-            product = data.get("product", {})
+            product = data.get("drug") or data.get("result") or data
             print(f"[DEBUG] [get_medicine_details] Product: {product}")
-            return True, product, ""
+            return True, self._normalize(product), ""
             
         except requests.exceptions.RequestException as e:
             print(f"[DEBUG] [get_medicine_details] Request error: {str(e)}")
