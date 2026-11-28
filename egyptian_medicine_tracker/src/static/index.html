@@ -348,6 +348,19 @@
         .alt-save { color: #1e8449; font-weight: bold; }
         .alt-note { font-size: 0.8rem; color: #7f8c8d; margin-top: 6px; }
 
+        .dym-overlay { position: fixed; inset: 0; background: rgba(20, 20, 40, 0.55); display: flex; align-items: center; justify-content: center; z-index: 10000; opacity: 0; transition: opacity 0.25s ease; padding: 16px; }
+        .dym-overlay.show { opacity: 1; }
+        .dym-box { background: #fff; border-radius: 20px; padding: 28px 24px; width: 100%; max-width: 380px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35); transform: scale(0.6) translateY(30px); opacity: 0; }
+        .dym-overlay.show .dym-box { animation: dymPop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+        .dym-icon { font-size: 3rem; display: inline-block; animation: dymWiggle 1.2s ease-in-out 0.5s 2; }
+        .dym-title { margin-top: 6px; color: #7f8c8d; font-size: 1rem; }
+        .dym-name { margin: 6px 0 20px; font-size: 1.8rem; font-weight: bold; color: #2c3e50; word-break: break-word; }
+        .dym-actions { display: flex; flex-direction: column; gap: 10px; }
+        .dym-yes { padding: 14px; border: 0; border-radius: 12px; background: linear-gradient(135deg, #667eea, #764ba2); color: #fff; font-size: 1.05rem; font-weight: bold; cursor: pointer; }
+        .dym-no { padding: 12px; border: 0; border-radius: 12px; background: #ecf0f1; color: #2c3e50; font-size: 1rem; cursor: pointer; }
+        @keyframes dymPop { to { transform: scale(1) translateY(0); opacity: 1; } }
+        @keyframes dymWiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
+
         .medicine-name {
             font-size: 1.3rem;
             font-weight: bold;
@@ -986,21 +999,39 @@
             }
         }
 
+        function closeDidYouMean() {
+            const o = document.getElementById('dymOverlay');
+            if (!o) return;
+            o.classList.remove('show');
+            setTimeout(() => o.remove(), 250);
+        }
+
         async function showSuggestion(query) {
             try {
                 const res = await fetch('/api/medicines/suggest?q=' + encodeURIComponent(query));
                 const d = await res.json();
                 if (!d.suggestion) return;
+                closeDidYouMean();
                 const name = escAlt(d.suggestion);
-                const box = document.querySelector('#medicineContainer .empty-state');
-                if (box) {
-                    box.innerHTML += '<p>Did you mean <a href="#" id="didYouMeanLink"><b>' + name + '</b></a>?</p>';
-                    document.getElementById('didYouMeanLink').onclick = function (e) {
-                        e.preventDefault();
-                        document.getElementById('searchInput').value = d.suggestion;
-                        searchMedicines();
-                    };
-                }
+                const o = document.createElement('div');
+                o.id = 'dymOverlay';
+                o.className = 'dym-overlay';
+                o.innerHTML = '<div class="dym-box" role="dialog" aria-modal="true">' +
+                    '<div class="dym-icon">🤔</div>' +
+                    '<div class="dym-title">Did you mean</div>' +
+                    '<div class="dym-name">' + name + '?</div>' +
+                    '<div class="dym-actions">' +
+                    '<button class="dym-yes" id="dymYes">Yes, search ' + name + '</button>' +
+                    '<button class="dym-no" id="dymNo">No, thanks</button></div></div>';
+                document.body.appendChild(o);
+                requestAnimationFrame(() => o.classList.add('show'));
+                document.getElementById('dymYes').onclick = function () {
+                    closeDidYouMean();
+                    document.getElementById('searchInput').value = d.suggestion;
+                    searchMedicines();
+                };
+                document.getElementById('dymNo').onclick = closeDidYouMean;
+                o.addEventListener('click', e => { if (e.target === o) closeDidYouMean(); });
             } catch (e) { /* no suggestion */ }
         }
 
