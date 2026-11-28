@@ -19,12 +19,41 @@ app.register_blueprint(user_bp, url_prefix='/api')
 app.register_blueprint(medicine_bp, url_prefix='/api')
 app.register_blueprint(label_bp, url_prefix='/api')
 
-# Database configuration - use persistent file-based database
-app.config['SQLALCHEMY_DATABASE_URI'] = "sqlite:///app.db"
+# Database configuration - use the committed deployment database when present.
+# A relative "sqlite:///app.db" resolves to the Flask instance folder, which is
+# empty on a fresh deploy, so the app started with zero medicines.
+BASE_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), os.pardir))
+DEPLOYMENT_DB = os.path.join(BASE_DIR, 'deployment_database.db')
+if os.path.exists(DEPLOYMENT_DB):
+    DEFAULT_DB = DEPLOYMENT_DB
+else:
+    os.makedirs(app.instance_path, exist_ok=True)
+    DEFAULT_DB = os.path.join(app.instance_path, 'app.db')
+app.config['SQLALCHEMY_DATABASE_URI'] = os.environ.get('DATABASE_URL', 'sqlite:///' + DEFAULT_DB)
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 db.init_app(app)
+
+
+def ensure_medicine_schema():
+    """Add medicine columns introduced after deployment_database.db was created."""
+    medicine_columns = {
+        'api_id': 'VARCHAR(200)',
+        'api_image': 'VARCHAR(500)',
+        'api_description': 'TEXT',
+        'api_components': 'TEXT',
+        'api_company': 'VARCHAR(200)',
+        'api_usage': 'TEXT',
+    }
+    existing = {row[1] for row in db.session.execute(db.text('PRAGMA table_info(medicine)'))}
+    for name, col_type in medicine_columns.items():
+        if name not in existing:
+            db.session.execute(db.text(f'ALTER TABLE medicine ADD COLUMN {name} {col_type}'))
+    db.session.commit()
+
+
 with app.app_context():
     db.create_all()
+    ensure_medicine_schema()
 
 @app.route('/', defaults={'path': ''})
 @app.route('/<path:path>')
