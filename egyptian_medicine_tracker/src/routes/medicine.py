@@ -8,10 +8,12 @@ import json
 import time
 import re
 import requests
+from datetime import datetime
 from flask import Blueprint, request, jsonify
 from fuzzywuzzy import fuzz
 from src.models.medicine import Medicine, db
 from src.services.medicine_api import medicine_api
+from src.services import eg_drugs_db
 from src.services.rxnav_api import rxnav_api
 from src.services.usage_fallback import get_usage_generic, get_local_usage
 from src.services.name_resolver import arabic_to_english, is_arabic_text
@@ -123,7 +125,8 @@ def get_medicines():
 
 @medicine_bp.route('/medicines/search', methods=['GET'])
 def search_medicines():
-    """Search medicines by name in local database"""
+    """Search tracked medicines first, then the local Egyptian drug database
+    (27k+ medicines with current EGP prices)."""
     query = request.args.get('q', '')
     if not query:
         return jsonify({'error': 'Query parameter q is required'}), 400
@@ -132,8 +135,13 @@ def search_medicines():
         Medicine.trade_name.contains(query) | 
         Medicine.generic_name.contains(query)
     ).all()
+    results = [medicine.to_dict() for medicine in medicines]
+    tracked_names = {m.trade_name.lower() for m in medicines}
+    for row in eg_drugs_db.search_drugs(query):
+        if (row.get('name') or '').lower() not in tracked_names:
+            results.append(eg_drugs_db.to_tracker_dict(row))
     
-    return jsonify([medicine.to_dict() for medicine in medicines])
+    return jsonify(results)
 
 @medicine_bp.route('/medicines/api-search', methods=['GET'])
 def api_search_medicines():
@@ -2204,3 +2212,103 @@ def get_medicine_usage_from_database(medicine_name: str) -> str:
         return ""
 
 # Add other necessary routes and functions here... 
+
+SAMPLE_MEDICINES = [
+    {'trade_name': 'Panadol', 'generic_name': 'Paracetamol', 'reg_no': 'EG-12345', 'applicant': 'GSK Egypt', 'price': 16.65, 'currency': 'EGP', 'source': 'Sample Data'},
+    {'trade_name': 'Augmentin', 'generic_name': 'Amoxicillin/Clavulanic Acid', 'reg_no': 'EG-23456', 'applicant': 'GSK Egypt', 'price': 81.33, 'currency': 'EGP', 'source': 'Sample Data'},
+    {'trade_name': 'Voltaren', 'generic_name': 'Diclofenac', 'reg_no': 'EG-34567', 'applicant': 'Novartis Egypt', 'price': 27.34, 'currency': 'EGP', 'source': 'Sample Data'},
+    {'trade_name': 'Concor', 'generic_name': 'Bisoprolol', 'reg_no': 'EG-45678', 'applicant': 'Merck Egypt', 'price': 44.56, 'currency': 'EGP', 'source': 'Sample Data'},
+    {'trade_name': 'Lipitor', 'generic_name': 'Atorvastatin', 'reg_no': 'EG-56789', 'applicant': 'Pfizer Egypt', 'price': 122.78, 'currency': 'EGP', 'source': 'Sample Data'},
+]
+
+
+@medicine_bp.route('/medicines/sample-data', methods=['POST'])
+def add_sample_data():
+    """Insert the built-in sample medicines (idempotent)."""
+    added = 0
+    for item in SAMPLE_MEDICINES:
+        if not Medicine.query.filter_by(trade_name=item['trade_name']).first():
+            db.session.add(Medicine(**item))
+            added += 1
+    db.session.commit()
+    total = Medicine.query.count()
+    return jsonify({
+        'message': f'Sample data ready: {added} added, {total} medicines in database.',
+        'added': added,
+        'total': total,
+    })
+
+
+@medicine_bp.route('/medicines/api-sync', methods=['POST'])
+def api_sync_medicines():
+    """Sync medicines matching a name into the tracker: local Egyptian drug
+    database first, live eg-drugs API as fallback."""
+    data = request.get_json(silent=True) or {}
+    query = (data.get('name') or data.get('query') or '').strip()
+    if not query:
+        return jsonify({'error': 'A medicine name is required to sync.'}), 400
+    rows = eg_drugs_db.search_drugs(query, limit=10)
+    if not rows:
+        try:
+            success, products, error = medicine_api.search_medicines(query)
+        except Exception as exc:
+            return jsonify({'error': f'Egyptian drug database is unreachable: {exc}'}), 502
+        if not success or not products:
+            return jsonify({'error': f'No medicines found for "{query}".'}), 404
+        rows = products
+    added = 0
+    for row in rows:
+        name = row.get('name')
+        if not name or Medicine.query.filter_by(trade_name=name).first():
+            continue
+        db.session.add(Medicine(
+            trade_name=name,
+            generic_name=row.get('active'),
+            price=eg_drugs_db.parse_price(row.get('price')),
+            currency='EGP',
+            source='Egyptian Drug Database',
+            api_id=str(row.get('id')),
+            api_components=row.get('active'),
+            api_company=row.get('company'),
+            api_usage=row.get('uses'),
+            api_description=row.get('description'),
+        ))
+        added += 1
+    db.session.commit()
+    total = Medicine.query.count()
+    return jsonify({'message': f'Synced {added} medicine(s) for "{query}". {total} medicines in database.', 'added': added, 'total': total})
+
+
+@medicine_bp.route('/medicines/refresh-prices', methods=['POST'])
+def refresh_prices():
+    """Refresh stored prices: live eg-drugs API first, local Egyptian drug
+    database as fallback."""
+    updated, failed, live, local = 0, 0, 0, 0
+    for medicine in Medicine.query.all():
+        new_price, price_source = None, None
+        try:
+            success, products, _ = medicine_api.search_medicines(medicine.trade_name)
+            if success and products:
+                new_price = eg_drugs_db.parse_price(products[0].get('price'))
+                price_source = 'live'
+        except Exception:
+            pass
+        if new_price is None:
+            row = eg_drugs_db.find_by_name(medicine.trade_name)
+            if row:
+                new_price = eg_drugs_db.parse_price(row.get('price'))
+                price_source = 'local'
+        if new_price is not None:
+            medicine.price = new_price
+            medicine.last_updated = datetime.utcnow()
+            updated += 1
+            if price_source == 'live':
+                live += 1
+            else:
+                local += 1
+        else:
+            failed += 1
+    db.session.commit()
+    if updated == 0 and failed > 0:
+        return jsonify({'message': 'Price refresh failed: no price source available.', 'updated': updated, 'failed': failed}), 502
+    return jsonify({'message': f'Refreshed {updated} price(s) ({live} live, {local} from local database).', 'updated': updated, 'failed': failed})
