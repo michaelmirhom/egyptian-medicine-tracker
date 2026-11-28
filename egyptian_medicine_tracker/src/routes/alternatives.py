@@ -74,16 +74,68 @@ def _liquid_entry(row, liq):
             'price_per_unit': round(price / vol, 3) if price is not None and vol else None}
 
 
+def _no_size(active):
+    return jsonify({'success': True, 'found': True, 'active': active,
+                    'reason': 'Pack size could not be read (tablets, capsules and syrups only), so no safe comparison.',
+                    'alternatives': []})
+
+
+def _fallback(base, active, why):
+    """Strength not readable or no match: same active ingredient and same form, priced per unit or per ml.
+    The reply says strength is not verified, so the pharmacist checks the box."""
+    liq = _liquid(base.get('name'))
+    if liq:
+        if not liq['volume']:
+            return _no_size(active)
+        me = _liquid_entry(base, liq)
+        unit, nd = 'ml', 3
+    else:
+        pack = _pack(base.get('name'))
+        if not pack:
+            return _no_size(active)
+        me = _entry(base)
+        unit, nd = None, 2
+    if me['price_per_unit'] is None:
+        return _no_size(active)
+    with eg_drugs_db._connect() as conn:
+        rows = [dict(r) for r in conn.execute(
+            'SELECT * FROM eg_drugs WHERE lower(active) = ?', (active,)).fetchall()]
+    out = []
+    for r in rows:
+        if r['id'] == base['id'] or re.search(r'\d\s*x\s*\d', r.get('name') or '', re.I):
+            continue
+        if liq:
+            l2 = _liquid(r.get('name'))
+            if not l2 or l2['cls'] != liq['cls'] or not l2['volume']:
+                continue
+            e = _liquid_entry(r, l2)
+        else:
+            if (_pack(r.get('name')) or (0, None))[1] != pack[1]:
+                continue
+            e = _entry(r)
+        if e['price_per_unit'] is not None:
+            out.append(e)
+    out.sort(key=lambda e: e['price_per_unit'])
+    cheaper = [e for e in out if e['price_per_unit'] < me['price_per_unit']]
+    for e in cheaper:
+        e['saving_per_unit'] = round(me['price_per_unit'] - e['price_per_unit'], nd)
+        e['saving_percent'] = round(100 * e['saving_per_unit'] / me['price_per_unit'])
+    cheaper = [e for e in cheaper if e['saving_percent'] >= 1]
+    res = {'success': True, 'found': True, 'active': active, 'fallback': why,
+           'strength': [], 'searched': me, 'alternatives': cheaper[:10], 'total_same_ingredient': len(out)}
+    if unit:
+        res['unit'] = unit
+    return jsonify(res)
+
+
 def _liquid_alternatives(base, active, liq):
-    if not liq['conc'] or not liq['volume']:
-        return jsonify({'success': True, 'found': True, 'active': active,
-                        'reason': 'Strength or bottle size could not be read for this syrup, so no safe comparison.',
-                        'alternatives': []})
+    if not liq['volume']:
+        return _no_size(active)
+    if not liq['conc']:
+        return _fallback(base, active, 'strength_unknown')
     me = _liquid_entry(base, liq)
     if me['price_per_unit'] is None:
-        return jsonify({'success': True, 'found': True, 'active': active,
-                        'reason': 'Pack size could not be read (tablets, capsules and syrups only), so no safe comparison.',
-                        'alternatives': []})
+        return _no_size(active)
     with eg_drugs_db._connect() as conn:
         rows = [dict(r) for r in conn.execute(
             'SELECT * FROM eg_drugs WHERE lower(active) = ?', (active,)).fetchall()]
@@ -97,6 +149,8 @@ def _liquid_alternatives(base, active, liq):
         e = _liquid_entry(r, l2)
         if e['price_per_unit'] is not None:
             out.append(e)
+    if not out:
+        return _fallback(base, active, 'no_match')
     out.sort(key=lambda e: e['price_per_unit'])
     cheaper = [e for e in out if e['price_per_unit'] < me['price_per_unit']]
     for e in cheaper:
@@ -135,19 +189,19 @@ def cheaper_alternatives():
     if active and liq:
         return _liquid_alternatives(base, active, liq)
     strength = _strengths(base.get('name'))
-    if not active or not strength:
+    if not active:
         return jsonify({'success': True, 'found': True, 'active': active,
                         'reason': 'Strength could not be read from the name, so no safe comparison.',
                         'alternatives': []})
+    if not strength:
+        return _fallback(base, active, 'strength_unknown')
     with eg_drugs_db._connect() as conn:
         rows = [dict(r) for r in conn.execute(
             'SELECT * FROM eg_drugs WHERE lower(active) = ?', (active,)).fetchall()]
     me = _entry(base)
     form = (_pack(base.get('name')) or (None, None))[1]
     if me['price_per_unit'] is None:
-        return jsonify({'success': True, 'found': True, 'active': active,
-                        'reason': 'Pack size could not be read (tablets, capsules and syrups only), so no safe comparison.',
-                        'alternatives': []})
+        return _no_size(active)
     out = []
     for r in rows:
         if re.search(r'\d\s*x\s*\d', r.get('name') or '', re.I):
@@ -158,6 +212,8 @@ def cheaper_alternatives():
         if e['price_per_unit'] is None:
             continue
         out.append(e)
+    if not out:
+        return _fallback(base, active, 'no_match')
     out.sort(key=lambda e: e['price_per_unit'])
     cheaper = [e for e in out if me['price_per_unit'] is not None and e['price_per_unit'] < me['price_per_unit']]
     for e in cheaper:
