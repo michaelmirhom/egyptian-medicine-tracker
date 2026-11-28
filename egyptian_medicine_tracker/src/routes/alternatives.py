@@ -1,6 +1,7 @@
 import re
 from flask import Blueprint, jsonify, request
 from src.services import eg_drugs_db
+from src.services import chat_nlu
 
 alternatives_bp = Blueprint('alternatives', __name__)
 
@@ -81,3 +82,26 @@ def cheaper_alternatives():
                     'strength': sorted(strength), 'searched': me,
                     'alternatives': cheaper[:10], 'total_same_ingredient': len(out),
                     'note': 'Same active ingredient and same strength. Prices per tablet or capsule. Check the pack size and ask the doctor or pharmacist before switching.'})
+
+
+@alternatives_bp.route('/medicines/suggest')
+def suggest():
+    """"Did you mean" for a badly misspelt single word. Never searches by itself."""
+    q = (request.args.get('q') or '').strip()
+    if not q or ' ' in q or len(q) > 40:
+        return jsonify({'success': True, 'suggestion': None})
+    return jsonify({'success': True, 'suggestion': chat_nlu.suggest_name(q)})
+
+
+@alternatives_bp.route('/medicines/stats')
+def stats():
+    """Start-page numbers from the Egyptian price database (not the 5 sample rows)."""
+    if not eg_drugs_db.available():
+        return jsonify({'success': False})
+    with eg_drugs_db._connect() as conn:
+        total = conn.execute('SELECT COUNT(*) FROM eg_drugs').fetchone()[0]
+        prices = [eg_drugs_db.parse_price(r[0]) for r in conn.execute('SELECT price FROM eg_drugs')]
+    prices = [p for p in prices if p and p > 0]
+    prices.sort()
+    median = prices[len(prices) // 2] if prices else None
+    return jsonify({'success': True, 'total': total, 'priced': len(prices), 'median_price': median})
