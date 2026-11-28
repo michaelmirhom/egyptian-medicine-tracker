@@ -361,6 +361,17 @@
         @keyframes dymPop { to { transform: scale(1) translateY(0); opacity: 1; } }
         @keyframes dymWiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
 
+        .lang-switch { position: absolute; top: 20px; left: 20px; z-index: 5; display: inline-flex; direction: ltr; background: rgba(255, 255, 255, 0.18); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 999px; padding: 4px; backdrop-filter: blur(6px); box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); }
+        .lang-switch button { position: relative; z-index: 2; min-width: 64px; padding: 8px 16px; border: 0; background: transparent; color: #fff; font-size: 0.95rem; font-weight: 600; border-radius: 999px; cursor: pointer; transition: color 0.3s ease; font-family: inherit; }
+        .lang-switch button.on { color: #2c3e50; }
+        .lang-switch .lang-thumb { position: absolute; z-index: 1; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); background: #fff; border-radius: 999px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1); }
+        .lang-switch.ar .lang-thumb { transform: translateX(100%); }
+        html[dir="rtl"] .detail-label, html[dir="rtl"] .detail-value, html[dir="rtl"] .medicine-usage-content, html[dir="rtl"] .alt-result { text-align: right; }
+        html[dir="rtl"] .alt-result td { text-align: right; }
+        .chat-bubble { unicode-bidi: plaintext; }
+        @media (min-width: 769px) { .pharmacy-badge { right: 100px; } }
+        @media (max-width: 768px) { .lang-switch { position: relative; top: auto; left: auto; display: flex; width: fit-content; margin: 0 auto 10px; } }
+
         .medicine-name {
             font-size: 1.3rem;
             font-weight: bold;
@@ -563,17 +574,18 @@
 <body>
     <div class="container">
         <div class="header">
-            <div class="pharmacy-badge">🏥 Licensed Pharmacy</div>
+            <div class="lang-switch" id="langToggle" role="group" aria-label="Language"><span class="lang-thumb"></span><button type="button" id="lgEn" onclick="setLang('en')">EN</button><button type="button" id="lgAr" onclick="setLang('ar')">عربي</button></div>
+            <div class="pharmacy-badge" data-i18n="badge">🏥 Licensed Pharmacy</div>
             <div class="pharmacy-logo">💊</div>
             <h1 class="pharmacy-name">Harby Pharmacy</h1>
             <div class="doctor-name">DR Michael Harby Mirhom</div>
-            <p class="pharmacy-tagline">Professional Medicine Price Tracking & Consultation</p>
+            <p class="pharmacy-tagline" data-i18n="tagline">Professional Medicine Price Tracking & Consultation</p>
         </div>
 
         <div class="controls">
             <div class="control-group">
-                <input type="text" id="searchInput" class="search-box" placeholder="Search medicines by name...">
-                <button class="btn btn-primary" onclick="searchMedicines()">🔍 Search</button>
+                <input type="text" id="searchInput" class="search-box" data-i18n-ph="searchPh" placeholder="Search medicines by name...">
+                <button class="btn btn-primary" onclick="searchMedicines()" data-i18n="search">🔍 Search</button>
             </div>
         </div>
 
@@ -581,43 +593,43 @@
             <div class="stats" id="stats">
                 <div class="stat-card">
                     <div class="stat-number" id="totalMedicines">0</div>
-                    <div class="stat-label">Total Medicines</div>
+                    <div class="stat-label" data-i18n="totalMedicines">Total Medicines</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number" id="avgPrice">0</div>
-                    <div class="stat-label">Average Price (EGP)</div>
+                    <div class="stat-label" data-i18n="avgPriceLbl">Average Price (EGP)</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-number" id="lastUpdated">Never</div>
-                    <div class="stat-label">Last Updated</div>
+                    <div class="stat-label" data-i18n="lastUpdated0">Last Updated</div>
                 </div>
             </div>
 
             <div id="messages"></div>
 
             <div id="medicineContainer">
-                <div class="loading">Loading medicines...</div>
+                <div class="loading" data-i18n="loadingMed">Loading medicines...</div>
             </div>
         </div>
 
         <div class="footer">
-            <p>© 2024 Harby Pharmacy - DR Michael Harby Mirhom | Professional Medicine Consultation & Price Tracking</p>
-            <p>Your trusted partner in healthcare and medicine information</p>
+            <p data-i18n="footer1">© 2024 Harby Pharmacy - DR Michael Harby Mirhom | Professional Medicine Consultation & Price Tracking</p>
+            <p data-i18n="footer2">Your trusted partner in healthcare and medicine information</p>
         </div>
     </div>
 
     <!-- Floating Chat Widget (Top Right) -->
     <div id="chat-widget">
-        <div id="chat-icon" title="Chat with us">💬</div>
+        <div id="chat-icon" data-i18n-title="chatIconTitle" title="Chat with us">💬</div>
         <div id="chat-window" class="hidden">
             <div id="chat-header">
-                <span>Ask Harby Pharmacy</span>
+                <span data-i18n="chatTitle">Ask Harby Pharmacy</span>
                 <button id="chat-close">&times;</button>
             </div>
             <div id="chat-messages"></div>
             <div id="chat-input-area">
-                <input type="text" id="chat-input" placeholder="Ask a question..." autocomplete="off" />
-                <button id="chat-send">Send</button>
+                <input type="text" id="chat-input" data-i18n-ph="chatPh" placeholder="Ask a question..." dir="auto" autocomplete="off" />
+                <button id="chat-send" data-i18n="chatSend">Send</button>
             </div>
         </div>
     </div>
@@ -811,9 +823,111 @@
 
     <script>
         let allMedicines = [];
+        const I18N = {
+            en: {
+                badge: '🏥 Licensed Pharmacy', tagline: 'Professional Medicine Price Tracking & Consultation',
+                searchPh: 'Search medicines by name...', search: '🔍 Search',
+                totalMedicines: 'Total Medicines', avgPriceLbl: 'Average Price (EGP)', lastUpdated0: 'Last Updated',
+                medianPrice: 'Typical (median) Price (EGP)', dataSource: 'Price data source',
+                loadingMed: 'Loading medicines...',
+                footer1: '© 2024 Harby Pharmacy - DR Michael Harby Mirhom | Professional Medicine Consultation & Price Tracking',
+                footer2: 'Your trusted partner in healthcare and medicine information',
+                chatIconTitle: 'Chat with us', chatTitle: 'Ask Harby Pharmacy', chatPh: 'Ask a question...', chatSend: 'Send',
+                chatNoAnswer: 'Sorry, no answer.', chatProblem: 'Sorry, there was a problem.',
+                startTitle: 'Search for a medicine', startText: 'Type a brand or active ingredient above (English or Arabic).',
+                noMedTitle: 'No medicines found', noMedText: 'Try a different spelling or search term',
+                noMedMsg: 'No medicines found. Try a different search term.',
+                failedTitle: 'Failed to load medicines', failedText: 'Please try refreshing the page',
+                errLoad: 'Error loading medicines: {e}', errSearch: 'Error searching medicines: {e}',
+                searching: 'Searching for medicines...', foundN: 'Found {n} medicines from real-time API',
+                foundLocalN: 'Found {n} medicines in local database',
+                genericNA: 'Generic name not available', regNo: 'Registration No:', applicant: 'Applicant:',
+                source: 'Source:', lastUpdated: 'Last Updated:', company: 'Company:', components: 'Components:',
+                priceNA: 'Price not available', descNA: 'Description not available', na: 'N/A', never: 'Never',
+                usage: '💊 Usage & Indications', realtime: 'Real-time API', egp: 'EGP',
+                cheaper: '💰 Cheaper alternatives', lookingAlt: 'Looking for cheaper options...',
+                noPriceData: 'No Egyptian price data to compare for this medicine.',
+                lowest: 'No cheaper option with the same ingredient ({a}) and strength. This is already the lowest price.',
+                sameIng: 'Same ingredient: <b>{a}</b>, strength {s}. This pack: {p} EGP for {u} pieces ({pu} each)',
+                each: 'each', note: 'Same active ingredient and same strength. Prices per tablet or capsule. Check the pack size and ask the doctor or pharmacist before switching.',
+                couldNot: 'Could not load alternatives.',
+                reasonStrength: 'Strength could not be read from the name, so no safe comparison.',
+                reasonPack: 'Pack size could not be read (tablets and capsules only), so no safe comparison.',
+                dymTitle: 'Did you mean', qm: '?', dymYes: 'Yes, search {n}', dymNo: 'No, thanks'
+            },
+            ar: {
+                badge: '🏥 صيدلية مرخصة', tagline: 'متابعة أسعار الأدوية والاستشارات الدوائية',
+                searchPh: 'ابحث عن دواء بالاسم...', search: '🔍 بحث',
+                totalMedicines: 'إجمالي الأدوية', avgPriceLbl: 'متوسط السعر (جنيه)', lastUpdated0: 'آخر تحديث',
+                medianPrice: 'السعر المعتاد (جنيه)', dataSource: 'مصدر بيانات الأسعار',
+                loadingMed: 'جاري تحميل الأدوية...',
+                footer1: '© 2024 Harby Pharmacy - DR Michael Harby Mirhom | استشارات دوائية ومتابعة أسعار الأدوية',
+                footer2: 'شريكك الموثوق في الرعاية الصحية ومعلومات الأدوية',
+                chatIconTitle: 'تحدث معنا', chatTitle: 'اسأل Harby Pharmacy', chatPh: 'اكتب سؤالك...', chatSend: 'إرسال',
+                chatNoAnswer: 'عذرا، لا توجد إجابة.', chatProblem: 'عذرا، حدثت مشكلة.',
+                startTitle: 'ابحث عن دواء', startText: 'اكتب اسم الدواء أو المادة الفعالة بالأعلى (بالإنجليزية أو العربية).',
+                noMedTitle: 'لم يتم العثور على أدوية', noMedText: 'جرّب تهجئة أو كلمة بحث مختلفة',
+                noMedMsg: 'لم يتم العثور على أدوية. جرّب كلمة بحث مختلفة.',
+                failedTitle: 'تعذر تحميل الأدوية', failedText: 'يرجى تحديث الصفحة',
+                errLoad: 'خطأ في تحميل الأدوية: {e}', errSearch: 'خطأ في البحث عن الأدوية: {e}',
+                searching: 'جاري البحث عن الأدوية...', foundN: 'تم العثور على {n} دواء',
+                foundLocalN: 'تم العثور على {n} دواء في قاعدة البيانات المحلية',
+                genericNA: 'الاسم العلمي غير متوفر', regNo: 'رقم التسجيل:', applicant: 'الجهة المقدمة:',
+                source: 'المصدر:', lastUpdated: 'آخر تحديث:', company: 'الشركة:', components: 'المكونات:',
+                priceNA: 'السعر غير متوفر', descNA: 'الوصف غير متوفر', na: 'غير متوفر', never: 'أبدا',
+                usage: '💊 الاستخدامات والدواعي', realtime: 'واجهة مباشرة', egp: 'جنيه',
+                cheaper: '💰 بدائل أرخص', lookingAlt: 'جاري البحث عن بدائل أرخص...',
+                noPriceData: 'لا توجد بيانات أسعار مصرية للمقارنة لهذا الدواء.',
+                lowest: 'لا يوجد بديل أرخص بنفس المادة الفعالة ({a}) ونفس التركيز. هذا هو أقل سعر.',
+                sameIng: 'نفس المادة الفعالة: <b>{a}</b>، التركيز {s}. هذه العبوة: {p} جنيه لعدد {u} ({pu} للواحدة)',
+                each: 'للواحدة', note: 'نفس المادة الفعالة ونفس التركيز. الأسعار لكل قرص أو كبسولة. تأكد من حجم العبوة واسأل الطبيب أو الصيدلي قبل التبديل.',
+                couldNot: 'تعذر تحميل البدائل.',
+                reasonStrength: 'تعذرت قراءة التركيز من الاسم، لذا لا توجد مقارنة آمنة.',
+                reasonPack: 'تعذرت قراءة حجم العبوة (أقراص وكبسولات فقط)، لذا لا توجد مقارنة آمنة.',
+                dymTitle: 'هل تقصد', qm: '؟', dymYes: 'نعم، ابحث عن {n}', dymNo: 'لا، شكرا'
+            }
+        };
+        let LANG = 'en';
+        try { LANG = localStorage.getItem('lang') === 'ar' ? 'ar' : 'en'; } catch (e) { /* ignore */ }
+        let currentView = null;
+
+        function t(key, vars) {
+            let s = (I18N[LANG] && I18N[LANG][key]) || I18N.en[key] || key;
+            if (vars) Object.keys(vars).forEach(k => { s = s.split('{' + k + '}').join(vars[k]); });
+            return s;
+        }
+
+        function applyLang() {
+            document.documentElement.lang = LANG;
+            document.documentElement.dir = LANG === 'ar' ? 'rtl' : 'ltr';
+            document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.getAttribute('data-i18n')); });
+            document.querySelectorAll('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.getAttribute('data-i18n-ph')); });
+            document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.getAttribute('data-i18n-title')); });
+            document.getElementById('lgEn').classList.toggle('on', LANG === 'en');
+            document.getElementById('lgAr').classList.toggle('on', LANG === 'ar');
+            document.getElementById('langToggle').classList.toggle('ar', LANG === 'ar');
+        }
+
+        function toggleLang() { setLang(LANG === 'ar' ? 'en' : 'ar'); }
+
+        function setLang(next) {
+            if (next === LANG) return;
+            LANG = next;
+            try { localStorage.setItem('lang', LANG); } catch (e) { /* ignore */ }
+            closeDidYouMean();
+            applyLang();
+            if (currentView) currentView();
+        }
+
+        function renderStart() {
+            document.getElementById('medicineContainer').innerHTML =
+                '<div class="empty-state"><h3>' + t('startTitle') + '</h3><p>' + t('startText') + '</p></div>';
+        }
+
 
         // Load medicines on page load
         document.addEventListener('DOMContentLoaded', function () {
+            applyLang();
             loadStartPage();
 
             // Add enter key support for search
@@ -830,17 +944,18 @@
                 const r = await fetch('/api/medicines');
                 if (r.ok) allMedicines = await r.json();
             } catch (e) { /* ignore */ }
-            document.getElementById('medicineContainer').innerHTML =
-                '<div class="empty-state"><h3>Search for a medicine</h3><p>Type a brand or active ingredient above (English or Arabic).</p></div>';
+            currentView = renderStart;
+            renderStart();
             try {
                 const res = await fetch('/api/medicines/stats');
                 const d = await res.json();
                 if (!d.success) throw new Error('no stats');
                 document.getElementById('totalMedicines').textContent = d.total.toLocaleString();
                 document.getElementById('avgPrice').textContent = d.median_price;
-                document.getElementById('avgPrice').nextElementSibling.textContent = 'Typical (median) Price (EGP)';
+                document.getElementById('avgPrice').nextElementSibling.setAttribute('data-i18n', 'medianPrice');
+                applyLang();
                 document.getElementById('lastUpdated').textContent = 'eg-drugs';
-                document.getElementById('lastUpdated').nextElementSibling.textContent = 'Price data source';
+                document.getElementById('lastUpdated').nextElementSibling.setAttribute('data-i18n', 'dataSource');
             } catch (e) {
                 updateStats();
             }
@@ -855,20 +970,21 @@
                 displayMedicines(allMedicines);
                 updateStats();
             } catch (error) {
-                showMessage('Error loading medicines: ' + error.message, 'error');
+                showMessage(t('errLoad', { e: error.message }), 'error');
                 document.getElementById('medicineContainer').innerHTML =
-                    '<div class="empty-state"><h3>Failed to load medicines</h3><p>Please try refreshing the page</p></div>';
+                    '<div class="empty-state"><h3>' + t('failedTitle') + '</h3><p>' + t('failedText') + '</p></div>';
             }
         }
 
         function displayMedicines(medicines) {
+            currentView = () => displayMedicines(medicines);
             const container = document.getElementById('medicineContainer');
 
             if (medicines.length === 0) {
                 container.innerHTML = `
                     <div class="empty-state">
-                        <h3>No medicines found</h3>
-                        <p>Try a different spelling or search term</p>
+                        <h3>${t('noMedTitle')}</h3>
+                        <p>${t('noMedText')}</p>
                     </div>
                 `;
                 return;
@@ -877,36 +993,36 @@
             container.innerHTML = medicines.map(medicine => `
                 <div class="medicine-card">
                     <div class="medicine-name">${medicine.trade_name}</div>
-                    <div class="medicine-generic">${medicine.generic_name || 'Generic name not available'}</div>
+                    <div class="medicine-generic">${medicine.generic_name || t('genericNA')}</div>
                     
                     <div class="medicine-details">
                         <div class="detail-item">
-                            <div class="detail-label">Registration No:</div>
-                            <div class="detail-value">${medicine.reg_no || 'N/A'}</div>
+                            <div class="detail-label">${t('regNo')}</div>
+                            <div class="detail-value">${medicine.reg_no || t('na')}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Applicant:</div>
-                            <div class="detail-value">${medicine.applicant || 'N/A'}</div>
+                            <div class="detail-label">${t('applicant')}</div>
+                            <div class="detail-value">${medicine.applicant || t('na')}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Source:</div>
-                            <div class="detail-value">${medicine.source || 'N/A'}</div>
+                            <div class="detail-label">${t('source')}</div>
+                            <div class="detail-value">${medicine.source || t('na')}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Last Updated:</div>
+                            <div class="detail-label">${t('lastUpdated')}</div>
                             <div class="detail-value">${formatDate(medicine.last_updated)}</div>
                         </div>
                     </div>
                     
                     <div class="medicine-price">
-                        ${medicine.price ? `${medicine.price} ${medicine.currency}` : 'Price not available'}
+                        ${medicine.price ? `${medicine.price} ${medicine.currency === 'EGP' ? t('egp') : medicine.currency}` : t('priceNA')}
                     </div>
                     
-                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent(medicine.trade_name)}')">💰 Cheaper alternatives</button>
+                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent(medicine.trade_name)}')">${t('cheaper')}</button>
                     <div class="alt-result"></div>
 
                     ${medicine.api_usage ? `<div class="medicine-usage">
-                        <div class="medicine-usage-title">💊 Usage & Indications</div>
+                        <div class="medicine-usage-title">${t('usage')}</div>
                         <div class="medicine-usage-content">${medicine.api_usage}</div>
                     </div>` : ''}
                 </div>
@@ -914,13 +1030,14 @@
         }
 
         function displayRealTimeMedicines(products) {
+            currentView = () => displayRealTimeMedicines(products);
             const container = document.getElementById('medicineContainer');
 
             if (products.length === 0) {
                 container.innerHTML = `
                     <div class="empty-state">
-                        <h3>No medicines found</h3>
-                        <p>Try a different search term</p>
+                        <h3>${t('noMedTitle')}</h3>
+                        <p>${t('noMedText')}</p>
                     </div>
                 `;
                 return;
@@ -929,36 +1046,36 @@
             container.innerHTML = products.map(product => `
                 <div class="medicine-card">
                     <div class="medicine-name">${product.trade_name || product.name}</div>
-                    <div class="medicine-generic">${product.description ? product.description.substring(0, 100) + '...' : 'Description not available'}</div>
+                    <div class="medicine-generic">${product.description ? product.description.substring(0, 100) + '...' : t('descNA')}</div>
                     
                     <div class="medicine-details">
                         <div class="detail-item">
-                            <div class="detail-label">Company:</div>
-                            <div class="detail-value">${product.company || 'N/A'}</div>
+                            <div class="detail-label">${t('company')}</div>
+                            <div class="detail-value">${product.company || t('na')}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Components:</div>
-                            <div class="detail-value">${product.components ? product.components.join(', ') : 'N/A'}</div>
+                            <div class="detail-label">${t('components')}</div>
+                            <div class="detail-value">${product.components ? product.components.join(', ') : t('na')}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Source:</div>
-                            <div class="detail-value">${product.source || 'Real-time API'}</div>
+                            <div class="detail-label">${t('source')}</div>
+                            <div class="detail-value">${product.source || t('realtime')}</div>
                         </div>
                         <div class="detail-item">
-                            <div class="detail-label">Last Updated:</div>
+                            <div class="detail-label">${t('lastUpdated')}</div>
                             <div class="detail-value">${formatDate((toDate(product.last_updated) || new Date()).toISOString())}</div>
                         </div>
                     </div>
                     
                     <div class="medicine-price">
-                        ${product.price ? `${product.price} ${product.currency || 'EGP'}` : 'Price not available'}
+                        ${product.price ? `${product.price} ${(product.currency && product.currency !== 'EGP') ? product.currency : t('egp')}` : t('priceNA')}
                     </div>
                     
-                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent((product.trade_name || product.name))}')">💰 Cheaper alternatives</button>
+                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent((product.trade_name || product.name))}')">${t('cheaper')}</button>
                     <div class="alt-result"></div>
 
                     ${product.usage && product.usage !== 'Usage information not available' ? `<div class="medicine-usage">
-                        <div class="medicine-usage-title">💊 Usage & Indications</div>
+                        <div class="medicine-usage-title">${t('usage')}</div>
                         <div class="medicine-usage-content">${product.usage}</div>
                     </div>` : ''}
                     
@@ -975,24 +1092,25 @@
 
         async function showAlternatives(btn, encodedName) {
             const box = btn.nextElementSibling;
-            box.innerHTML = 'Looking for cheaper options...';
+            box.innerHTML = t('lookingAlt');
             try {
                 const res = await fetch('/api/medicines/alternatives?name=' + encodedName);
                 const d = await res.json();
                 if (!d.success || !d.found) {
-                    box.innerHTML = 'No Egyptian price data to compare for this medicine.';
+                    box.innerHTML = t('noPriceData');
                     return;
                 }
                 if (!d.alternatives.length) {
-                    box.innerHTML = d.reason ? escAlt(d.reason) : 'No cheaper option with the same ingredient (' + escAlt(d.active) + ') and strength. This is already the lowest price.';
+                    const reason = d.reason ? (/Strength/.test(d.reason) ? t('reasonStrength') : t('reasonPack')) : null;
+                    box.innerHTML = reason ? escAlt(reason) : t('lowest', { a: escAlt(d.active) });
                     return;
                 }
                 const me = d.searched;
-                box.innerHTML = '<div>Same ingredient: <b>' + escAlt(d.active) + '</b>, strength ' + escAlt(d.strength.join(', ')) + '. This pack: ' + escAlt(me.price) + ' EGP for ' + me.units + ' pieces (' + escAlt(me.price_per_unit) + ' each)</div><table>' +
-                    d.alternatives.map(a => '<tr><td>' + escAlt(a.name) + '<br><small>' + escAlt(a.company || '') + '</small></td><td>' + escAlt(a.price) + ' EGP / ' + a.units + '</td><td>' + escAlt(a.price_per_unit) + ' each</td><td class="alt-save">-' + a.saving_percent + '%</td></tr>').join('') +
-                    '</table><div class="alt-note">' + escAlt(d.note) + '</div>';
+                box.innerHTML = '<div>' + t('sameIng', { a: escAlt(d.active), s: escAlt(d.strength.join(', ')), p: escAlt(me.price), u: me.units, pu: escAlt(me.price_per_unit) }) + '</div><table>' +
+                    d.alternatives.map(a => '<tr><td>' + escAlt(a.name) + '<br><small>' + escAlt(a.company || '') + '</small></td><td>' + escAlt(a.price) + ' ' + t('egp') + ' / ' + a.units + '</td><td>' + escAlt(a.price_per_unit) + ' ' + t('each') + '</td><td class="alt-save">-' + a.saving_percent + '%</td></tr>').join('') +
+                    '</table><div class="alt-note">' + escAlt(t('note')) + '</div>';
             } catch (e) {
-                box.innerHTML = 'Could not load alternatives.';
+                box.innerHTML = t('couldNot');
             }
         }
 
@@ -1015,11 +1133,11 @@
                 o.className = 'dym-overlay';
                 o.innerHTML = '<div class="dym-box" role="dialog" aria-modal="true">' +
                     '<div class="dym-icon">🤔</div>' +
-                    '<div class="dym-title">Did you mean</div>' +
-                    '<div class="dym-name">' + name + '?</div>' +
+                    '<div class="dym-title">' + t('dymTitle') + '</div>' +
+                    '<div class="dym-name"><span dir="ltr">' + name + '</span>' + t('qm') + '</div>' +
                     '<div class="dym-actions">' +
-                    '<button class="dym-yes" id="dymYes">Yes, search ' + name + '</button>' +
-                    '<button class="dym-no" id="dymNo">No, thanks</button></div></div>';
+                    '<button class="dym-yes" id="dymYes">' + t('dymYes', { n: name }) + '</button>' +
+                    '<button class="dym-no" id="dymNo">' + t('dymNo') + '</button></div></div>';
                 document.body.appendChild(o);
                 requestAnimationFrame(() => o.classList.add('show'));
                 document.getElementById('dymYes').onclick = function () {
@@ -1041,7 +1159,7 @@
             }
 
             try {
-                showMessage('Searching for medicines...', 'info');
+                showMessage(t('searching'), 'info');
 
                 // Use the real-time API search
                 const response = await fetch(`/api/medicines/api-search?q=${encodeURIComponent(query)}`);
@@ -1053,8 +1171,7 @@
                 if (result.success && result.products.length > 0) {
                     // Display real-time results
                     displayRealTimeMedicines(result.products);
-                    updateStats(result.products);
-                    showMessage(`Found ${result.products.length} medicines from real-time API`, 'success');
+                    showMessage(t('foundN', { n: result.products.length }), 'success');
                 } else {
                     // Fallback to local search if no API results
                     const filtered = allMedicines.filter(medicine =>
@@ -1064,15 +1181,15 @@
 
                     if (filtered.length > 0) {
                         displayMedicines(filtered);
-                        showMessage(`Found ${filtered.length} medicines in local database`, 'info');
+                        showMessage(t('foundLocalN', { n: filtered.length }), 'info');
                     } else {
                         displayMedicines([]);
-                        showMessage('No medicines found. Try a different search term.', 'error');
+                        showMessage(t('noMedMsg'), 'error');
                         showSuggestion(query);
                     }
                 }
             } catch (error) {
-                showMessage('Error searching medicines: ' + error.message, 'error');
+                showMessage(t('errSearch', { e: error.message }), 'error');
                 // Fallback to local search
                 const filtered = allMedicines.filter(medicine =>
                     medicine.trade_name.toLowerCase().includes(query.toLowerCase()) ||
@@ -1185,7 +1302,7 @@
             document.getElementById('avgPrice').textContent = avgPrice;
             document.getElementById('lastUpdated').textContent = lastUpdated
                 ? formatDate(new Date(lastUpdated).toISOString())
-                : 'Never';
+                : t('never');
         }
 
         function showMessage(message, type) {
@@ -1204,10 +1321,11 @@
         }
 
         function formatDate(dateString) {
-            if (!dateString) return 'N/A';
+            if (!dateString) return t('na');
 
             const date = new Date(dateString);
-            return date.toLocaleDateString() + ' ' + date.toLocaleTimeString();
+            const loc = LANG === 'ar' ? 'ar-EG' : undefined;
+            return date.toLocaleDateString(loc) + ' ' + date.toLocaleTimeString(loc);
         }
 
         // Chat widget logic
@@ -1249,10 +1367,10 @@
                 })
                     .then(res => res.json())
                     .then(data => {
-                        addMessage('bot', data.reply || 'Sorry, no answer.');
+                        addMessage('bot', data.reply || t('chatNoAnswer'));
                     })
                     .catch(() => {
-                        addMessage('bot', 'Sorry, there was a problem.');
+                        addMessage('bot', t('chatProblem'));
                     })
                     .finally(() => {
                         chatInput.disabled = false;
@@ -1265,6 +1383,7 @@
                 msgDiv.className = 'chat-msg ' + sender;
                 const bubble = document.createElement('div');
                 bubble.className = 'chat-bubble';
+                bubble.dir = 'auto';
                 bubble.textContent = text;
                 msgDiv.appendChild(bubble);
                 chatMessages.appendChild(msgDiv);
