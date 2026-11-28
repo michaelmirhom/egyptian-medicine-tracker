@@ -953,9 +953,9 @@
                 document.getElementById('totalMedicines').textContent = d.total.toLocaleString();
                 document.getElementById('avgPrice').textContent = d.median_price;
                 document.getElementById('avgPrice').nextElementSibling.setAttribute('data-i18n', 'medianPrice');
-                applyLang();
                 document.getElementById('lastUpdated').textContent = 'eg-drugs';
                 document.getElementById('lastUpdated').nextElementSibling.setAttribute('data-i18n', 'dataSource');
+                applyLang();
             } catch (e) {
                 updateStats();
             }
@@ -1134,7 +1134,7 @@
                 o.innerHTML = '<div class="dym-box" role="dialog" aria-modal="true">' +
                     '<div class="dym-icon">🤔</div>' +
                     '<div class="dym-title">' + t('dymTitle') + '</div>' +
-                    '<div class="dym-name"><span dir="ltr">' + name + '</span>' + t('qm') + '</div>' +
+                    '<div class="dym-name"><span dir="auto">' + name + '</span>' + t('qm') + '</div>' +
                     '<div class="dym-actions">' +
                     '<button class="dym-yes" id="dymYes">' + t('dymYes', { n: name }) + '</button>' +
                     '<button class="dym-no" id="dymNo">' + t('dymNo') + '</button></div></div>';
