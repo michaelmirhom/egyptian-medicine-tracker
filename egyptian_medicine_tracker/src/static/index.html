@@ -849,10 +849,12 @@
                 noPriceData: 'No Egyptian price data to compare for this medicine.',
                 lowest: 'No cheaper option with the same ingredient ({a}) and strength. This is already the lowest price.',
                 sameIng: 'Same ingredient: <b>{a}</b>, strength {s}. This pack: {p} EGP for {u} pieces ({pu} each)',
+                noteL: 'Same active ingredient, same strength and same form (suspension or syrup). Prices per ml. Check the bottle size and ask the doctor or pharmacist before switching.',
+                eachL: 'per ml', sameIngL: 'Same ingredient: <b>{a}</b>, strength {s}. This bottle: {p} EGP for {u} ml ({pu} EGP per ml)',
                 each: 'each', note: 'Same active ingredient and same strength. Prices per tablet or capsule. Check the pack size and ask the doctor or pharmacist before switching.',
                 couldNot: 'Could not load alternatives.',
                 reasonStrength: 'Strength could not be read from the name, so no safe comparison.',
-                reasonPack: 'Pack size could not be read (tablets and capsules only), so no safe comparison.',
+                reasonPack: 'Pack size could not be read (tablets, capsules and syrups only), so no safe comparison.',
                 dymTitle: 'Did you mean', qm: '?', dymYes: 'Yes, search {n}', dymNo: 'No, thanks'
             },
             ar: {
@@ -880,10 +882,12 @@
                 noPriceData: 'لا توجد بيانات أسعار مصرية للمقارنة لهذا الدواء.',
                 lowest: 'لا يوجد بديل أرخص بنفس المادة الفعالة ({a}) ونفس التركيز. هذا هو أقل سعر.',
                 sameIng: 'نفس المادة الفعالة: <b>{a}</b>، التركيز {s}. هذه العبوة: {p} جنيه لعدد {u} ({pu} للواحدة)',
+                noteL: 'نفس المادة الفعالة ونفس التركيز ونفس الشكل (معلق أو شراب). الأسعار لكل مل. تأكد من حجم الزجاجة واسأل الطبيب أو الصيدلي قبل التبديل.',
+                eachL: 'للمل', sameIngL: 'نفس المادة الفعالة: <b>{a}</b>، التركيز {s}. هذه الزجاجة: {p} جنيه لحجم {u} مل ({pu} جنيه للمل)',
                 each: 'للواحدة', note: 'نفس المادة الفعالة ونفس التركيز. الأسعار لكل قرص أو كبسولة. تأكد من حجم العبوة واسأل الطبيب أو الصيدلي قبل التبديل.',
                 couldNot: 'تعذر تحميل البدائل.',
                 reasonStrength: 'تعذرت قراءة التركيز من الاسم، لذا لا توجد مقارنة آمنة.',
-                reasonPack: 'تعذرت قراءة حجم العبوة (أقراص وكبسولات فقط)، لذا لا توجد مقارنة آمنة.',
+                reasonPack: 'تعذرت قراءة حجم العبوة (أقراص وكبسولات وشرابات فقط)، لذا لا توجد مقارنة آمنة.',
                 dymTitle: 'هل تقصد', qm: '؟', dymYes: 'نعم، ابحث عن {n}', dymNo: 'لا، شكرا'
             }
         };
@@ -1106,9 +1110,10 @@
                     return;
                 }
                 const me = d.searched;
-                box.innerHTML = '<div>' + t('sameIng', { a: escAlt(d.active), s: escAlt(d.strength.join(', ')), p: escAlt(me.price), u: me.units, pu: escAlt(me.price_per_unit) }) + '</div><table>' +
-                    d.alternatives.map(a => '<tr><td>' + escAlt(a.name) + '<br><small>' + escAlt(a.company || '') + '</small></td><td>' + escAlt(a.price) + ' ' + t('egp') + ' / ' + a.units + '</td><td>' + escAlt(a.price_per_unit) + ' ' + t('each') + '</td><td class="alt-save">-' + a.saving_percent + '%</td></tr>').join('') +
-                    '</table><div class="alt-note">' + escAlt(t('note')) + '</div>';
+                const L = d.unit === 'ml';
+                box.innerHTML = '<div>' + t(L ? 'sameIngL' : 'sameIng', { a: escAlt(d.active), s: escAlt(d.strength.join(', ')), p: escAlt(me.price), u: me.units, pu: escAlt(me.price_per_unit) }) + '</div><table>' +
+                    d.alternatives.map(a => '<tr><td>' + escAlt(a.name) + '<br><small>' + escAlt(a.company || '') + '</small></td><td>' + escAlt(a.price) + ' ' + t('egp') + ' / ' + a.units + (L ? ' ml' : '') + '</td><td>' + escAlt(a.price_per_unit) + ' ' + t(L ? 'eachL' : 'each') + '</td><td class="alt-save">-' + a.saving_percent + '%</td></tr>').join('') +
+                    '</table><div class="alt-note">' + escAlt(L ? t('noteL') : t('note')) + '</div>';
             } catch (e) {
                 box.innerHTML = t('couldNot');
             }
