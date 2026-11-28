@@ -1,16 +1,24 @@
 import re
+import difflib
 from flask import Blueprint, jsonify, request
 from src.services import eg_drugs_db
 from src.services import chat_nlu
 
 alternatives_bp = Blueprint('alternatives', __name__)
 
-_STRENGTH = re.compile(r'(\d+(?:\.\d+)?)\s*(mg|mcg|g|iu|ml|%)(?![a-z])', re.I)
+_STRENGTH = re.compile(r'(\d+(?:\.\d+)?)\s*(mg|mcg|gm|g|iu|ml|%)(?![a-z])', re.I)
 
 
 def _strengths(name):
-    """Set of strength tokens in a trade name, e.g. {'20mg'}."""
-    return {f'{float(n):g}{u.lower()}' for n, u in _STRENGTH.findall(name or '')}
+    """Set of strength tokens in a trade name, e.g. {'20mg'}. 1 g, 1 gm and 1000 mg all read as 1000mg."""
+    out = set()
+    for n, u in _STRENGTH.findall(name or ''):
+        u = u.lower()
+        v = float(n)
+        if u in ('g', 'gm'):
+            v, u = v * 1000, 'mg'
+        out.add(f'{v:g}{u}')
+    return out
 
 
 _COUNT = re.compile(r'(\d+)\s*(?:[a-z.]+\s+){0,2}?(tab|cap)', re.I)
@@ -67,6 +75,8 @@ def cheaper_alternatives():
                         'alternatives': []})
     out = []
     for r in rows:
+        if re.search(r'\d\s*x\s*\d', r.get('name') or '', re.I):
+            continue  # multi-pack names such as "2x 1gm": not comparable
         if r['id'] == base['id'] or _strengths(r.get('name')) != strength or (_pack(r.get('name')) or (0, None))[1] != form:
             continue
         e = _entry(r)
@@ -78,19 +88,117 @@ def cheaper_alternatives():
     for e in cheaper:
         e['saving_per_unit'] = round(me['price_per_unit'] - e['price_per_unit'], 2)
         e['saving_percent'] = round(100 * e['saving_per_unit'] / me['price_per_unit'])
+    cheaper = [e for e in cheaper if e['saving_percent'] >= 1]
     return jsonify({'success': True, 'found': True, 'active': active,
                     'strength': sorted(strength), 'searched': me,
                     'alternatives': cheaper[:10], 'total_same_ingredient': len(out),
                     'note': 'Same active ingredient and same strength. Prices per tablet or capsule. Check the pack size and ask the doctor or pharmacist before switching.'})
 
 
+_AR_KEYS = None
+
+
+def _ar_keys():
+    """Arabic brand keys (first word, and first two words) from the price database."""
+    global _AR_KEYS
+    if _AR_KEYS is None:
+        keys = {}
+        try:
+            with eg_drugs_db._connect() as conn:
+                for (ar,) in conn.execute('SELECT arabic FROM eg_drugs'):
+                    w = chat_nlu.words(ar or '')
+                    if not w or not chat_nlu.is_arabic(w[0]) or len(w[0]) < 3:
+                        continue
+                    keys[w[0]] = keys.get(w[0], 0) + 1
+                    if len(w) > 1 and chat_nlu.is_arabic(w[1]) and len(w[1]) >= 3:
+                        k = w[0] + ' ' + w[1]
+                        keys[k] = keys.get(k, 0) + 1
+        except Exception:
+            keys = {}
+        _AR_KEYS = keys
+    return _AR_KEYS
+
+
+def _has_results(q):
+    try:
+        return bool(eg_drugs_db.search_drugs(q, limit=1))
+    except Exception:
+        return False
+
+
+_UNIT_SPACE = re.compile(r'(\d)\s*(mg|mcg|gm|g|iu|ml)\b', re.I)
+
+
+def _spacing_variants(q):
+    return [_UNIT_SPACE.sub(r'\1 \2', q), _UNIT_SPACE.sub(r'\1\2', q)]
+
+
+def _fix_arabic(q):
+    keys = _ar_keys()
+    toks = chat_nlu.words(q)
+    if not toks or not chat_nlu.is_arabic(toks[0]):
+        return None
+    best = None
+    for k in (1, 2):
+        if len(toks) < k:
+            continue
+        head = ''.join(toks[:k])
+        if len(head) < 4:
+            continue
+        for key, n in keys.items():
+            kk = key.replace(' ', '')
+            if abs(len(kk) - len(head)) > 2:
+                continue
+            r = difflib.SequenceMatcher(None, head, kk).ratio()
+            if r >= 0.8 and (best is None or (r, n) > (best[0], best[1])):
+                best = (r, n, key, k)
+    if not best:
+        return None
+    for cand in (' '.join([best[2]] + toks[best[3]:]), best[2]):
+        if cand != ' '.join(toks) and _has_results(cand):
+            return cand
+    return None
+
+
+def _fix_english(q):
+    chat_nlu._ensure_vocab()
+    vocab = chat_nlu._vocab or []
+    vset = chat_nlu._vocab_set
+    toks = q.lower().split()
+    out, changed = [], False
+    for t in toks:
+        if (t.isalpha() and t.isascii() and len(t) >= 4 and t not in vset
+                and t not in chat_nlu.STOPWORDS and t not in chat_nlu.QUALIFIERS and t not in ('tabs', 'caps')):
+            m = difflib.get_close_matches(t, vocab, n=1, cutoff=0.74)
+            if m:
+                t, changed = m[0], True
+        out.append(t)
+    if not changed:
+        return None
+    cand = ' '.join(out)
+    for c in [cand] + _spacing_variants(cand):
+        if _has_results(c):
+            return c
+    return None
+
+
 @alternatives_bp.route('/medicines/suggest')
 def suggest():
-    """"Did you mean" for a badly misspelt single word. Never searches by itself."""
+    """"Did you mean" for a search that found nothing: a wrong spelling (English or Arabic)
+    or a different spacing such as "1gm" vs "1 gm". Never searches by itself, the user confirms."""
     q = (request.args.get('q') or '').strip()
-    if not q or ' ' in q or len(q) > 40:
+    if not q or len(q) > 60:
         return jsonify({'success': True, 'suggestion': None})
-    return jsonify({'success': True, 'suggestion': chat_nlu.suggest_name(q)})
+    cand = None
+    for v in _spacing_variants(q):
+        if v != q and _has_results(v):
+            cand = v
+            break
+    if cand is None:
+        cand = _fix_arabic(q) if chat_nlu.is_arabic(q) else _fix_english(q)
+    if cand and cand.strip().lower() == q.lower():
+        cand = None
+    return jsonify({'success': True, 'suggestion': cand})
 
 
 @alternatives_bp.route('/medicines/stats')
