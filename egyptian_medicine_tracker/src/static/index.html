@@ -804,7 +804,7 @@
 
         // Load medicines on page load
         document.addEventListener('DOMContentLoaded', function () {
-            loadMedicines();
+            loadStartPage();
 
             // Add enter key support for search
             document.getElementById('searchInput').addEventListener('keypress', function (e) {
@@ -813,6 +813,28 @@
                 }
             });
         });
+
+        async function loadStartPage() {
+            // Keep the sample rows in memory for the local-search fallback, but do not show them as results.
+            try {
+                const r = await fetch('/api/medicines');
+                if (r.ok) allMedicines = await r.json();
+            } catch (e) { /* ignore */ }
+            document.getElementById('medicineContainer').innerHTML =
+                '<div class="empty-state"><h3>Search for a medicine</h3><p>Type a brand or active ingredient above (English or Arabic).</p></div>';
+            try {
+                const res = await fetch('/api/medicines/stats');
+                const d = await res.json();
+                if (!d.success) throw new Error('no stats');
+                document.getElementById('totalMedicines').textContent = d.total.toLocaleString();
+                document.getElementById('avgPrice').textContent = d.median_price;
+                document.getElementById('avgPrice').nextElementSibling.textContent = 'Typical (median) Price (EGP)';
+                document.getElementById('lastUpdated').textContent = 'eg-drugs';
+                document.getElementById('lastUpdated').nextElementSibling.textContent = 'Price data source';
+            } catch (e) {
+                updateStats();
+            }
+        }
 
         async function loadMedicines() {
             try {
@@ -964,6 +986,24 @@
             }
         }
 
+        async function showSuggestion(query) {
+            try {
+                const res = await fetch('/api/medicines/suggest?q=' + encodeURIComponent(query));
+                const d = await res.json();
+                if (!d.suggestion) return;
+                const name = escAlt(d.suggestion);
+                const box = document.querySelector('#medicineContainer .empty-state');
+                if (box) {
+                    box.innerHTML += '<p>Did you mean <a href="#" id="didYouMeanLink"><b>' + name + '</b></a>?</p>';
+                    document.getElementById('didYouMeanLink').onclick = function (e) {
+                        e.preventDefault();
+                        document.getElementById('searchInput').value = d.suggestion;
+                        searchMedicines();
+                    };
+                }
+            } catch (e) { /* no suggestion */ }
+        }
+
         async function searchMedicines() {
             const query = document.getElementById('searchInput').value.trim();
 
@@ -1000,6 +1040,7 @@
                     } else {
                         displayMedicines([]);
                         showMessage('No medicines found. Try a different search term.', 'error');
+                        showSuggestion(query);
                     }
                 }
             } catch (error) {
@@ -1010,6 +1051,7 @@
                     (medicine.generic_name && medicine.generic_name.toLowerCase().includes(query.toLowerCase()))
                 );
                 displayMedicines(filtered);
+                if (filtered.length === 0) showSuggestion(query);
             }
         }
 
