@@ -213,6 +213,8 @@ GREETING = re.compile(r"^(hi|hello|hey|hiya|good (morning|afternoon|evening)|how
 THANKS = re.compile(r"\b(thanks|thank you|thx|bye|goodbye|see you)\b|شكرا|مع السلامه|وداعا")
 HELP = re.compile(r"\b(help|what can you do|how do you work)\b|مساعده")
 FOLLOWUP = re.compile(r"\b(it|its|this|that|this one|that one|the same|same one)\b|ده|دي|هذا|هذه")
+YES_WORDS = {'yes', 'y', 'yeah', 'yep', 'yup', 'ok', 'okay', 'sure', 'ايوه', 'ايوا', 'نعم', 'اه', 'تمام', 'اجل'}
+NO_WORDS = {'no', 'n', 'nope', 'nah', 'لا', 'كلا'}
 YES_NO = {'yes', 'y', 'no', 'n', 'ok', 'okay', 'nope', 'yeah', 'ايوه', 'نعم', 'لا'}
 
 SYMPTOM_WORDS = re.compile(r"\b(headache|headaches|fever|cough|cold|flu|pain|migraine|diarrhea|nausea|allergy|infection|insomnia|"
@@ -573,6 +575,29 @@ HELP_TEXT_AR = ("أستطيع مساعدتك في معلومات الأدوية 
                 "• ما هو سعر بانادول؟\n• ما هو استخدام ليبيتور؟\n• ما المادة الفعالة في أوجمنتين؟")
 
 
+def suggest_name(word: str) -> Optional[str]:
+    """Closest known medicine name for a badly misspelt word, for a "did you mean" question.
+
+    Never used silently: a wrong guess could mean the wrong drug, so the user must confirm it.
+    """
+    w = word.lower()
+    if len(w) < 5 or not w.isascii() or not w.isalpha():
+        return None
+    _ensure_vocab()
+
+    def score(n):
+        ratio = difflib.SequenceMatcher(None, w, n).ratio()
+        a, b = Counter(w), Counter(n)
+        overlap = sum((a & b).values()) / max(len(w), len(n))
+        return 0.6 * ratio + 0.4 * overlap + (0.1 if w[0] == n[0] else 0)
+    ranked = sorted(((score(n), n) for n in _vocab if abs(len(n) - len(w)) <= 3), reverse=True)[:2]
+    if not ranked or ranked[0][0] < 0.85:
+        return None
+    if len(ranked) > 1 and ranked[0][0] - ranked[1][0] < 0.04:
+        return None
+    return ranked[0][1]
+
+
 def smart_answer(question, user_id: str, context: Dict, helpers: Dict) -> str:
     """Main entry point. `context` is the per-user conversation dict (mutated)."""
     if not isinstance(question, str):
@@ -586,6 +611,13 @@ def smart_answer(question, user_id: str, context: Dict, helpers: Dict) -> str:
                 else f'That message is too long. Please keep it under {MAX_QUESTION_LENGTH} characters and ask about one or two medicines.')
 
     t = normalize(question).strip()
+    pending = context.pop('pending_suggestion', None)
+    if pending:
+        if t in YES_WORDS:
+            return smart_answer(pending['question'], user_id, context, helpers)
+        if t in NO_WORDS:
+            return ('حسنا. جرب كتابة الاسم بشكل آخر او الاسم التجاري.' if ar
+                    else 'OK. Try another spelling or the trade name.')
     context.pop('pending_medicine_confirmation', None)
     context.pop('pending_question', None)
     variants = context.get('variants') or []
@@ -645,6 +677,12 @@ def smart_answer(question, user_id: str, context: Dict, helpers: Dict) -> str:
                     if us_med:
                         meds = [us_med]
                         break
+            if not meds and not ar:
+                guess = suggest_name(unknown[0])
+                if guess:
+                    fixed = re.sub(re.escape(unknown[0]), guess, question, count=1, flags=re.I)
+                    context['pending_suggestion'] = {'question': fixed}
+                    return f"I couldn't find '{shown}'. Did you mean {guess.title()}? Reply yes to continue, or type the name again."
             if not meds:
                 return (f"لم أجد دواء باسم '{shown}'. تأكد من الإملاء أو جرب الاسم التجاري." if ar
                         else f"I couldn't find a medicine called '{shown}' in the Egyptian or US sources. Check the spelling or try the trade name.")
