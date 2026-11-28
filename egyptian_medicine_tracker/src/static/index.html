@@ -340,6 +340,14 @@
             box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
         }
 
+        .alt-btn { margin-top: 10px; padding: 8px 14px; border: 0; border-radius: 8px; background: #27ae60; color: #fff; cursor: pointer; font-size: 0.95rem; }
+        .alt-btn:hover { background: #1e8449; }
+        .alt-result { margin-top: 8px; font-size: 0.9rem; color: #2c3e50; }
+        .alt-result table { width: 100%; border-collapse: collapse; }
+        .alt-result td { padding: 4px 6px; border-bottom: 1px solid #eee; }
+        .alt-save { color: #1e8449; font-weight: bold; }
+        .alt-note { font-size: 0.8rem; color: #7f8c8d; margin-top: 6px; }
+
         .medicine-name {
             font-size: 1.3rem;
             font-weight: bold;
@@ -862,6 +870,9 @@
                         ${medicine.price ? `${medicine.price} ${medicine.currency}` : 'Price not available'}
                     </div>
                     
+                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent(medicine.trade_name)}')">💰 Cheaper alternatives</button>
+                    <div class="alt-result"></div>
+
                     ${medicine.api_usage ? `<div class="medicine-usage">
                         <div class="medicine-usage-title">💊 Usage & Indications</div>
                         <div class="medicine-usage-content">${medicine.api_usage}</div>
@@ -911,6 +922,9 @@
                         ${product.price ? `${product.price} ${product.currency || 'EGP'}` : 'Price not available'}
                     </div>
                     
+                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent((product.trade_name || product.name))}')">💰 Cheaper alternatives</button>
+                    <div class="alt-result"></div>
+
                     ${product.usage && product.usage !== 'Usage information not available' ? `<div class="medicine-usage">
                         <div class="medicine-usage-title">💊 Usage & Indications</div>
                         <div class="medicine-usage-content">${product.usage}</div>
@@ -921,6 +935,33 @@
                     </div>` : ''}
                 </div>
             `).join('');
+        }
+
+        function escAlt(t) {
+            return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+        }
+
+        async function showAlternatives(btn, encodedName) {
+            const box = btn.nextElementSibling;
+            box.innerHTML = 'Looking for cheaper options...';
+            try {
+                const res = await fetch('/api/medicines/alternatives?name=' + encodedName);
+                const d = await res.json();
+                if (!d.success || !d.found) {
+                    box.innerHTML = 'No Egyptian price data to compare for this medicine.';
+                    return;
+                }
+                if (!d.alternatives.length) {
+                    box.innerHTML = d.reason ? escAlt(d.reason) : 'No cheaper option with the same ingredient (' + escAlt(d.active) + ') and strength. This is already the lowest price.';
+                    return;
+                }
+                const me = d.searched;
+                box.innerHTML = '<div>Same ingredient: <b>' + escAlt(d.active) + '</b>, strength ' + escAlt(d.strength.join(', ')) + '. This pack: ' + escAlt(me.price) + ' EGP for ' + me.units + ' pieces (' + escAlt(me.price_per_unit) + ' each)</div><table>' +
+                    d.alternatives.map(a => '<tr><td>' + escAlt(a.name) + '<br><small>' + escAlt(a.company || '') + '</small></td><td>' + escAlt(a.price) + ' EGP / ' + a.units + '</td><td>' + escAlt(a.price_per_unit) + ' each</td><td class="alt-save">-' + a.saving_percent + '%</td></tr>').join('') +
+                    '</table><div class="alt-note">' + escAlt(d.note) + '</div>';
+            } catch (e) {
+                box.innerHTML = 'Could not load alternatives.';
+            }
         }
 
         async function searchMedicines() {
