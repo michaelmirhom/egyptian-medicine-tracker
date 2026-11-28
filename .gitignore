@@ -7,3 +7,4 @@ egyptian_medicine_tracker/venv/
 
 # TEMPORARY: Allow deployment database for Render
 !deployment_database.db
+!eg_drugs.sqlite
