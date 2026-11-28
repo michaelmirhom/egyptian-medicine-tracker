@@ -903,7 +903,7 @@
                         </div>
                         <div class="detail-item">
                             <div class="detail-label">Last Updated:</div>
-                            <div class="detail-value">${formatDate(product.last_updated)}</div>
+                            <div class="detail-value">${formatDate((toDate(product.last_updated) || new Date()).toISOString())}</div>
                         </div>
                     </div>
                     
@@ -1043,15 +1043,31 @@
             }
         }
 
+        // Accepts ISO strings, epoch seconds or epoch milliseconds; returns a Date or null.
+        function toDate(value) {
+            if (value === null || value === undefined || value === '') return null;
+            let d;
+            if (typeof value === 'number' || /^\d+(\.\d+)?$/.test(String(value))) {
+                const n = Number(value);
+                d = new Date(n < 1e11 ? n * 1000 : n);
+            } else {
+                d = new Date(value);
+            }
+            return isNaN(d.getTime()) ? null : d;
+        }
+
         function updateStats(medicines = allMedicines) {
             const totalMedicines = medicines.length;
-            const medicinesWithPrices = medicines.filter(m => m.price);
-            const avgPrice = medicinesWithPrices.length > 0
-                ? (medicinesWithPrices.reduce((sum, m) => sum + m.price, 0) / medicinesWithPrices.length).toFixed(2)
+            const prices = medicines
+                .map(m => parseFloat(m.price))
+                .filter(p => Number.isFinite(p) && p > 0);
+            const avgPrice = prices.length > 0
+                ? (prices.reduce((sum, p) => sum + p, 0) / prices.length).toFixed(2)
                 : 0;
 
-            const lastUpdated = medicines.length > 0
-                ? Math.max(...medicines.map(m => new Date(m.last_updated).getTime()))
+            const dates = medicines.map(m => toDate(m.last_updated)).filter(d => d);
+            const lastUpdated = dates.length > 0
+                ? Math.max(...dates.map(d => d.getTime()))
                 : null;
 
             document.getElementById('totalMedicines').textContent = totalMedicines;
