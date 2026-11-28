@@ -12,7 +12,7 @@ import unicodedata
 from collections import Counter
 from typing import Dict, List, Optional
 
-from src.services import eg_drugs_db
+from src.services import eg_drugs_db, us_drugs
 from src.services.name_resolver import DICTIONARY as AR_DICTIONARY
 
 MAX_QUESTION_LENGTH = 500
@@ -47,6 +47,8 @@ def strip_ar_prefix(word: str) -> List[str]:
     for prefix in ('وال', 'بال', 'ال', 'و'):
         if word.startswith(prefix) and len(word) - len(prefix) >= 3:
             forms.append(word[len(prefix):])
+    if word.startswith('لل') and len(word) >= 5:
+        forms.append(word[1:])  # لليبيتور = ل + ليبيتور
     return forms
 
 
@@ -426,11 +428,148 @@ def overview_answer(med: Dict, helpers, ar: bool = False) -> str:
     return '\n'.join(lines)
 
 
-HELP_TEXT = ("I can help with Egyptian medicine information. Try:\n"
+# --------------------------------------------------------------------------
+# US drugs (openFDA labels, RxNorm spelling, Cost Plus Drugs prices)
+# --------------------------------------------------------------------------
+US_HINT = re.compile(r"\b(usa|america|american|fda|united states|u\.s\.a?)\b|(in|for|from) the us\b|\bus (price|prices|drug|drugs|version|market|pharmacy|label)\b|امريكا|امريكي|الولايات المتحده")
+SRC_EG = ('Source: Egypt (eg-drugs data).', 'المصدر: مصر (بيانات eg-drugs).')
+SRC_US = ('Source: US (FDA drug labels via openFDA, RxNorm names, Cost Plus Drugs prices in USD).',
+          'المصدر: الولايات المتحدة (نشرات FDA عبر openFDA وأسماء RxNorm وأسعار Cost Plus Drugs بالدولار).')
+FDA_NOTE = ('FDA label text, for information only. It is not medical advice. Ask your doctor or pharmacist.',
+            'معلومات من نشرة FDA للاطلاع فقط وليست نصيحة طبية. اسأل طبيبك أو الصيدلي. الترجمة آلية وقد تحتوي على أخطاء.')
+SECTION_TITLES = {
+    'usage': ('Uses', 'الاستخدامات'), 'side_effects': ('Side effects and warnings', 'الاثار الجانبية والتحذيرات'),
+    'dosage': ('Dosage', 'الجرعة'), 'safety': ('Safety (pregnancy, children)', 'السلامة (الحمل والاطفال)'),
+}
+
+
+def is_egypt(med: Dict) -> bool:
+    return bool(db_rows(med['phrase'], 5) or db_rows(med['name'], 5))
+
+
+def _label_text(text: str, ar: bool) -> str:
+    if not ar:
+        return text
+    tr = us_drugs.translate_ar(text)
+    if tr:
+        return tr
+    return 'تعذرت الترجمة الآلية الآن، النص بالإنجليزية: ' + text
+
+
+def us_label_answer(lab: Dict, name: str, intent: str, ar: bool, prefix: str = '') -> str:
+    text = us_drugs.section(lab, intent)
+    title = SECTION_TITLES[intent][1 if ar else 0]
+    shown = us_drugs.names(lab)['brand'] or name.title()
+    if not text:
+        return (f"لا توجد معلومات عن {title} في نشرة FDA لـ {shown}." if ar
+                else f"The FDA label for {shown} has no {title.lower()} section I can read. Please check the leaflet or ask a pharmacist.")
+    head = f"{title} ({shown}):" if not ar else f"{title} ({shown}):"
+    return (prefix + '\n' if prefix else '') + head + '\n' + _label_text(text, ar) + '\n' + FDA_NOTE[1 if ar else 0]
+
+
+def us_price_answer(name: str, lab: Optional[Dict], ar: bool) -> str:
+    generic = us_drugs.names(lab)['generic'] if lab else ''
+    gen1 = re.split(r'[ ,/]', generic.strip())[0] if generic else ''
+    rows = us_drugs.costplus(name) or (us_drugs.costplus(gen1) if gen1 else [])
+    if rows:
+        lines = us_drugs.price_lines(rows, name.lower())
+        if ar:
+            return f"أسعار {name} من صيدلية Cost Plus Drugs الامريكية (دولار، دفع نقدي):\n" + '\n'.join('• ' + l for l in lines)
+        return (f"Cost Plus Drugs (US mail-order pharmacy) cash prices, USD:\n" + '\n'.join('• ' + l for l in lines) +
+                "\nThis is one pharmacy's price. Other US pharmacies charge different prices, and brand-name versions cost more.")
+    return (f"لم أجد سعرا امريكيا لـ {name}. مصادري المجانية تغطي فقط ادوية صيدلية Cost Plus Drugs، واسعار الصيدليات الامريكية تختلف." if ar
+            else f"I couldn't find a US price for {name.title()}. My free price source only covers the Cost Plus Drugs catalogue (mostly generics), and US pharmacy prices vary. A pharmacy or GoodRx can quote the current price.")
+
+
+def us_answer(med: Dict, intent: str, ar: bool, lab: Dict) -> str:
+    n = us_drugs.names(lab)
+    name = med['name']
+    if intent == 'price':
+        return us_price_answer(name, lab, ar)
+    if intent == 'ingredients':
+        ing = us_drugs.section(lab, 'ingredients') or n['generic']
+        generic = n['generic'].title()
+        return (f"المادة الفعالة في {n['brand'] or name}: {generic or ing}" if ar
+                else f"Active ingredient of {n['brand'] or name.title()}: {generic or ing}")
+    if intent == 'company':
+        if not n['maker']:
+            return f"I couldn't find the manufacturer of {name.title()}."
+        return (f"الشركة المصنعة لـ {n['brand'] or name}: {n['maker']}" if ar
+                else f"{n['brand'] or name.title()} is made by: {n['maker']}")
+    if intent == 'alternatives':
+        g = n['generic'].title()
+        rows = us_drugs.costplus(re.split(r'[ ,/]', g)[0]) if g else []
+        base = (f"Generic name: {g}. Ask your pharmacist about generic versions." if g else 'No generic name found.')
+        if ar:
+            base = f"الاسم العلمي: {g}. اسأل الصيدلي عن البدائل الجنيسة." if g else 'لا يوجد اسم علمي.'
+        if rows:
+            base += '\n' + us_price_answer(name, lab, ar)
+        return base
+    return us_label_answer(lab, name, intent, ar)
+
+
+def us_overview(med: Dict, ar: bool, lab: Dict) -> str:
+    n = us_drugs.names(lab)
+    use = us_drugs.section(lab, 'usage')
+    lines = [n['brand'] or med['name'].title()]
+    if n['generic']:
+        lines.append(('المادة الفعالة: ' if ar else 'Active ingredient: ') + n['generic'].title())
+    if n['maker']:
+        lines.append(('الشركة: ' if ar else 'Company: ') + n['maker'])
+    if use:
+        short = use[:260].rsplit(' ', 1)[0] + (' ...' if len(use) > 260 else '')
+        lines.append(('الاستخدام: ' if ar else 'Uses: ') + _label_text(short, ar))
+    lines.append("Ask about price, side effects, dosage or safety for more." if not ar else 'اسأل عن السعر او الاثار الجانبية او الجرعة.')
+    return '\n'.join(lines)
+
+
+def us_compare(a: Dict, b: Dict, la: Optional[Dict], lb: Optional[Dict], ar: bool) -> str:
+    parts = []
+    for med, lab in ((a, la), (b, lb)):
+        if lab:
+            n = us_drugs.names(lab)
+            use = us_drugs.section(lab, 'usage')[:220]
+            parts.append(f"{n['brand'] or med['name'].title()} ({n['generic'].title()}): " + (use or 'no usage text') + (' ...' if use else ''))
+        else:
+            parts.append(f"{med['name'].title()}: no US label found")
+    text = '\n'.join(parts)
+    return (_label_text(text, True) if ar else text) + '\n' + FDA_NOTE[1 if ar else 0]
+
+
+def _eg_active(med: Dict) -> str:
+    for r in db_rows(med['phrase'], 10) or db_rows(med['name'], 10):
+        if r.get('active'):
+            act = re.sub(r'\([^)]*\)', ' ', r['active'])
+            parts = [x.strip() for x in re.split(r'[+,/]', act) if x.strip()]
+            return ' and '.join(parts[:3]) if len(parts) <= 3 else ''
+    return ''
+
+
+def try_us_unknown(word: str) -> Optional[Dict]:
+    """An unknown word that may be a US drug: needs a real FDA label to count."""
+    term = word
+    if is_arabic(word):
+        term = us_drugs.to_arabic_name(word) or ''
+        if not term:
+            return None
+        lab = us_drugs.resolve(term)
+    else:
+        lab = us_drugs.resolve(word)
+    if not lab:
+        return None
+    n = us_drugs.names(lab)
+    shown = (n['brand'] or term).lower() if is_arabic(word) else word
+    med = {'name': shown, 'phrase': shown, 'us': True}
+    if is_arabic(word):
+        med['guess'] = (n['brand'] or term).title()
+    return med
+
+
+HELP_TEXT = ("I can help with Egyptian and US medicine information (prices, uses, ingredients, side effects). Try:\n"
              "• 'What is the price of Panadol?'\n• 'What is Lipitor used for?'\n"
              "• 'Active ingredient of Augmentin'\n• 'Cheaper alternative to Voltaren'\n"
-             "• 'Difference between Panadol and Brufen'\nYou can write in English or Arabic.")
-HELP_TEXT_AR = ("أستطيع مساعدتك في معلومات الأدوية المصرية. جرب:\n"
+             "• 'Difference between Panadol and Brufen'\n• 'Side effects of Eliquis' or 'US price of atorvastatin'\nYou can write in English or Arabic.")
+HELP_TEXT_AR = ("أستطيع مساعدتك في معلومات الأدوية المصرية والأمريكية. جرب:\n"
                 "• ما هو سعر بانادول؟\n• ما هو استخدام ليبيتور؟\n• ما المادة الفعالة في أوجمنتين؟")
 
 
@@ -501,8 +640,14 @@ def smart_answer(question, user_id: str, context: Dict, helpers: Dict) -> str:
                 if hits and words(hits[0]['name']):
                     meds = [{'name': shown, 'phrase': shown}]
             if not meds:
+                for cand in unknown[:2]:
+                    us_med = try_us_unknown(cand)
+                    if us_med:
+                        meds = [us_med]
+                        break
+            if not meds:
                 return (f"لم أجد دواء باسم '{shown}'. تأكد من الإملاء أو جرب الاسم التجاري." if ar
-                        else f"I couldn't find a medicine called '{shown}'. Check the spelling or try the trade name.")
+                        else f"I couldn't find a medicine called '{shown}' in the Egyptian or US sources. Check the spelling or try the trade name.")
         elif SYMPTOM_WORDS.search(t):
             return ("I can't recommend a treatment for symptoms. A pharmacist or doctor can advise you. "
                     "If you have a medicine in mind, ask me about its usage, ingredients or price.")
@@ -519,17 +664,66 @@ def smart_answer(question, user_id: str, context: Dict, helpers: Dict) -> str:
     if not ordered and len(meds) >= 2 and re.search(r'\b(or|vs|better)\b|او', t):
         ordered = ['compare']
 
+    # decide per medicine whether the data is Egyptian or US
+    force_us = bool(US_HINT.search(t))
+    idx = 1 if ar else 0
+    sources, labels = {}, {}
+    for m in meds[:2]:
+        key = m['name']
+        if m.get('us') or force_us or not is_egypt(m):
+            lab = us_drugs.resolve(m['name'])
+            if lab:
+                sources[key], labels[key] = 'us', lab
+                continue
+        sources[key] = 'eg' if is_egypt(m) else 'none'
+    used = set()
+
+    def finish(text: str) -> str:
+        notes = []
+        for m in meds[:2]:
+            if m.get('guess'):
+                notes.append(f"تم التعرف على الاسم كـ {m['guess']} من كتابتك العربية. تاكد انه الدواء المقصود." if ar
+                             else f"I read your Arabic spelling as {m['guess']}. Please check that is the medicine you meant.")
+        if 'eg' in used:
+            notes.append(SRC_EG[idx])
+        if 'us' in used:
+            notes.append(SRC_US[idx])
+        return text + ('\n\n' + ' '.join(notes) if notes else '')
+
     if 'compare' in ordered:
         if len(meds) < 2:
             return "Please name two medicines to compare, for example: 'Difference between Panadol and Brufen'."
-        return helpers['compare'](meds[0]['name'], meds[1]['name'])
+        a, b = meds[0], meds[1]
+        if sources[a['name']] == 'us' or sources[b['name']] == 'us':
+            used.add('us')
+            return finish(us_compare(a, b, labels.get(a['name']), labels.get(b['name']), ar))
+        used.add('eg')
+        return finish(helpers['compare'](a['name'], b['name']))
 
     if not ordered:
-        return '\n\n'.join(overview_answer(m, helpers, ar) for m in meds[:2])
+        out = []
+        for m in meds[:2]:
+            if sources[m['name']] == 'us':
+                used.add('us')
+                out.append(us_overview(m, ar, labels[m['name']]))
+            else:
+                used.add('eg')
+                out.append(overview_answer(m, helpers, ar))
+        return finish('\n\n'.join(out))
 
     parts = []
     for med in meds[:2]:
+        src = sources[med['name']]
         for intent in ordered[:3]:
+            if src == 'none':
+                parts.append(f"لم أجد {med['name']} في المصادر المصرية أو الأمريكية." if ar
+                             else f"I couldn't find {med['name'].title()} in the Egyptian or US sources.")
+                break
+            if src == 'us':
+                used.add('us')
+                parts.append(us_answer(med, intent, ar, labels[med['name']]))
+                continue
+            used.add('eg')
             if intent == 'price':
                 text, rows = price_answer(med, ar, helpers, bool(re.search(r'\ball\b|كل|جميع', t)))
                 context['variants'] = rows if len(rows) > 1 else []
@@ -542,6 +736,16 @@ def smart_answer(question, user_id: str, context: Dict, helpers: Dict) -> str:
                 parts.append(alternatives_answer(med))
             elif intent == 'company':
                 parts.append(company_answer(med))
+            elif intent in ('side_effects', 'dosage', 'safety'):
+                ing = _eg_active(med)
+                lab = us_drugs.resolve(ing) if ing else None
+                if lab:
+                    used.add('us')
+                    prefix = (f"لا تتوفر هذه المعلومات في بيانات مصر. هذه من نشرة FDA الامريكية للمادة الفعالة {ing}:" if ar
+                              else f"The Egyptian data has no leaflet text. This is from the US FDA label for the active ingredient ({ing}); the Egyptian pack may differ:")
+                    parts.append(us_label_answer(lab, med['name'], intent, ar, prefix))
+                else:
+                    parts.append(safety_answer(med, intent))
             else:
                 parts.append(safety_answer(med, intent))
-    return '\n\n'.join(dict.fromkeys(parts))
+    return finish('\n\n'.join(dict.fromkeys(parts)))
