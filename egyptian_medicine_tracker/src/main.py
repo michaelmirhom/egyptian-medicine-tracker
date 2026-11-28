@@ -11,6 +11,7 @@ from src.models.dailymed import DailyMedLabel
 from src.routes.user import user_bp
 from src.routes.medicine import medicine_bp
 from src.routes.label import label_bp
+from src.routes.alternatives import alternatives_bp
 
 app = Flask(__name__, static_folder=os.path.join(os.path.dirname(__file__), 'static'))
 app.config['SECRET_KEY'] = 'asdf#FGSgvasgf$5$WGT'
@@ -18,6 +19,7 @@ app.config['SECRET_KEY'] = 'asdf#FGSgvasgf$5$WGT'
 app.register_blueprint(user_bp, url_prefix='/api')
 app.register_blueprint(medicine_bp, url_prefix='/api')
 app.register_blueprint(label_bp, url_prefix='/api')
+app.register_blueprint(alternatives_bp, url_prefix='/api')
 
 # Database configuration - use the committed deployment database when present.
 # A relative "sqlite:///app.db" resolves to the Flask instance folder, which is
