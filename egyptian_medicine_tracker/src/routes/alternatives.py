@@ -280,7 +280,10 @@ def _fix_arabic(q):
             kk = key.replace(' ', '')
             if abs(len(kk) - len(head)) > 2:
                 continue
-            r = difflib.SequenceMatcher(None, head, kk).ratio()
+            from collections import Counter
+            m = max(len(head), len(kk))
+            r = (0.4 * (1 - _osa(head, kk) / m) + 0.5 * sum((Counter(head) & Counter(kk)).values()) / m
+                 + 0.1 * (head[0] == kk[0]) + 0.05 * (head[-1] == kk[-1]))
             if r >= 0.8 and (best is None or (r, n) > (best[0], best[1])):
                 best = (r, n, key, k)
     if not best:
@@ -289,6 +292,39 @@ def _fix_arabic(q):
         if cand != ' '.join(toks) and _has_results(cand):
             return cand
     return None
+
+
+def _osa(a, b):
+    """Edit distance where swapping two neighbouring letters counts as one change."""
+    d = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(len(a) + 1):
+        d[i][0] = i
+    for j in range(len(b) + 1):
+        d[0][j] = j
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] != b[j - 1]))
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[len(a)][len(b)]
+
+
+def _name_candidates(word, vocab, limit=3):
+    """Closest known names for a misspelt word, also when letters are swapped or scrambled."""
+    from collections import Counter
+    scored = []
+    wc = Counter(word)
+    for n in vocab:
+        if abs(len(n) - len(word)) > 3:
+            continue
+        m = max(len(word), len(n))
+        sim = 1 - _osa(word, n) / m
+        overlap = sum((wc & Counter(n)).values()) / m
+        sc = 0.4 * sim + 0.5 * overlap + 0.1 * (word[0] == n[0]) + 0.05 * (word[-1] == n[-1])
+        if sc >= 0.78:
+            scored.append((sc, difflib.SequenceMatcher(None, word, n).ratio(), n))
+    scored.sort(reverse=True)
+    return [n for _, _, n in scored[:limit]]
 
 
 def _fix_english(q):
@@ -300,7 +336,7 @@ def _fix_english(q):
     for t in toks:
         if (t.isalpha() and t.isascii() and len(t) >= 4 and t not in vset
                 and t not in chat_nlu.STOPWORDS and t not in chat_nlu.QUALIFIERS and t not in ('tabs', 'caps')):
-            m = difflib.get_close_matches(t, vocab, n=1, cutoff=0.74)
+            m = _name_candidates(t, vocab)
             if m:
                 t, changed = m[0], True
         out.append(t)
