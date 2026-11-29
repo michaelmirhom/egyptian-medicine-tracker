@@ -378,6 +378,21 @@
         html[dir="rtl"] .alt-result td { text-align: right; }
         .chat-bubble { unicode-bidi: plaintext; }
         @media (min-width: 769px) { .pharmacy-badge { right: 100px; } }
+        .data-credit {
+            margin-top: 10px;
+            font-size: 0.72rem;
+            line-height: 1.5;
+            color: #9aa7b4;
+        }
+
+        .footer .data-credit a {
+            color: #9aa7b4;
+            text-decoration: underline;
+        }
+
+        html[lang="ar"] .cr-en { display: none; }
+        html:not([lang="ar"]) .cr-ar { display: none; }
+
         @media (max-width: 768px) { .lang-switch { position: relative; top: auto; left: auto; display: flex; width: fit-content; margin: 0 auto 10px; } }
 
         .medicine-name {
@@ -623,6 +638,10 @@
         <div class="footer">
             <p data-i18n="footer1">© 2024 Harby Pharmacy - DR Michael Harby Mirhom | Professional Medicine Consultation & Price Tracking</p>
             <p data-i18n="footer2">Your trusted partner in healthcare and medicine information</p>
+            <p class="data-credit">
+                <span class="cr-en">Price data: <a href="https://github.com/mahmoudfalous/eg-drugs" target="_blank" rel="noopener">Egyptian Drug Database (eg-drugs)</a> by Mahmoud Mohamed, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Matched and displayed by this app; strengths and some names are read from product names.</span>
+                <span class="cr-ar">بيانات الأسعار: <a href="https://github.com/mahmoudfalous/eg-drugs" target="_blank" rel="noopener">Egyptian Drug Database (eg-drugs)</a> من إعداد Mahmoud Mohamed، بترخيص <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. تتم مطابقتها وعرضها بواسطة هذا التطبيق، ويتم استخراج التركيز وبعض الأسماء من أسماء المنتجات.</span>
+            </p>
         </div>
     </div>
 
