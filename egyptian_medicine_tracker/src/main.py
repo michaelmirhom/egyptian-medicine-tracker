@@ -74,5 +74,15 @@ def serve(path):
             return "index.html not found", 404
 
 
+# The offers app uses a separate signing key and PostgreSQL database.
+if os.environ.get('OFFERS_DATABASE_URL') or os.environ.get('OFFERS_SECRET_KEY'):
+    try:
+        from src.harby_offers import mount_if_configured
+        mount_if_configured(app)
+    except Exception as exc:
+        # Keep the medicine catalog up if the optional offers system cannot start.
+        app.logger.error('Harby offers unavailable (%s).', type(exc).__name__)
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
