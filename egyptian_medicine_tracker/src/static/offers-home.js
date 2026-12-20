@@ -1,6 +1,6 @@
 'use strict';
 window.harbyCountActivity = data => {
-  fetch('/pharmacy/activity', {method:'POST', credentials:'omit', keepalive:true,
+  fetch('/pharmacy/activity', {method:'POST', credentials:'omit', keepalive:true, referrerPolicy:'no-referrer',
     headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}).catch(() => {});
 };
 if (location.pathname === '/') window.harbyCountActivity({page:'catalog'});
