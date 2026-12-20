@@ -238,6 +238,12 @@ def create_app(database_url, secret, *, preview=False, allow_reviewed=False, hos
         with engine.connect() as conn:
             cfg = config(conn)
             notice = cfg.announcement if cfg.announcement_end is None or cfg.announcement_end >= cairo_today() else ''
+            if request.args.get('cards') == '1':
+                fields = (offers.c.id, offers.c.name, offers.c.copy, offers.c.end,
+                          offers.c.price_minor, offers.c.photo.is_not(None).label('has_photo'))
+                rows = conn.execute(select(*fields).where(active()).order_by(offers.c.id.desc())).all()
+                cards = [payload(row) for row in rows]
+                return jsonify(announcement=notice, count=len(cards), href=url_for('listing'), cards=cards)
             count = conn.execute(select(func.count()).select_from(offers).where(active())).scalar_one()
             return jsonify(announcement=notice, count=count, href=url_for('listing'))
 
