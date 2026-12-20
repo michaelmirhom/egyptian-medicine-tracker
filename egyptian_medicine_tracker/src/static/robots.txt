@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /pharmacy/admin
+Disallow: /pharmacy/owner-setup
+Disallow: /pharmacy/activity
+Sitemap: https://egyptian-medicine-tracker.onrender.com/sitemap.xml
