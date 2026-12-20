@@ -58,7 +58,7 @@ PAGE_LABELS = {'catalog': 'دليل الأدوية', 'offers': 'قائمة ال�
 DEVICE_LABELS = {'mobile': 'موبايل', 'desktop': 'كمبيوتر', 'tablet': 'تابلت', 'unknown': 'غير معروف'}
 TOOL_LABELS = {'bmi': 'مؤشر كتلة الجسم', 'glucose': 'قراءة السكر', 'bp': 'قراءة ضغط الدم',
                'hb': 'قراءة الهيموجلوبين', 'lipids': 'الكوليسترول والدهون', 'due': 'موعد الولادة المتوقع',
-               'fever': 'السخونية عند الأطفال', 'a1c': 'تحويل السكر التراكمي'}
+               'fever': 'السخونية عند الأطفال', 'a1c': 'تحويل السكر التراكمي', 'tsh': 'تحليل الغدة الدرقية (TSH)'}
 TOOL_DISPLAY_MIN = 5
 NON_VISITOR = re.compile(r'uptimerobot|headlesschrome|googlebot|bingbot|crawler|spider', re.I)
 CAIRO = ZoneInfo('Africa/Cairo')
