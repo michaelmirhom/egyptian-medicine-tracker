@@ -1,0 +1,21 @@
+#harby-health[hidden],#harby-health [hidden]{display:none!important}
+#harby-health{margin:10px clamp(14px,3vw,30px) 14px;border:1px solid #d8e5df;border-radius:16px;overflow:hidden;color:#172b25;background:#f6faf8;line-height:1.55;text-align:start}
+.hh-banner{padding:12px clamp(13px,3vw,24px);background:linear-gradient(112deg,#113f37,#215d50);color:#fff}
+#harby-health .hh-banner h2{font-size:clamp(1.35rem,4vw,1.95rem);margin:1px 0 2px;color:#fff;line-height:1.25}
+#harby-health .hh-banner p{margin:0;color:#ecf8f1}.hh-kicker{font-size:.77rem;font-weight:700}
+.hh-body{padding:10px clamp(8px,2vw,17px) 11px}
+#harby-health button,#harby-health a.hh-action{font:inherit;line-height:1.25;min-height:44px;border-radius:9px;border:1px solid #b9cec3;padding:7px 9px;font-weight:700;cursor:pointer;background:#fff;color:#184436;text-decoration:none}
+#harby-health :focus-visible{outline:3px solid #aa6614;outline-offset:2px}
+#harby-health h3{line-height:1.35;margin:0;color:#1c4c3e}
+#harby-health .hh-note,.hh-review{border-radius:8px;margin:8px 0 0;padding:7px 9px;font-size:.86rem}
+#harby-health .hh-note{background:#edf5f0;color:#31514a}.hh-review{font-weight:700;background:#fff1df;color:#804414}
+#hh-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#hh-tools button{font-size:clamp(.86rem,2vw,1.04rem);overflow-wrap:anywhere}
+#harby-health button[aria-expanded=true],#harby-health button.hh-calc{background:#215d50;color:white;border-color:#215d50}
+#hh-panel{margin-top:10px;padding:14px;border:1px solid #dce9e0;background:#fff;border-radius:11px;scroll-margin-top:12px}
+.hh-panel-bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#hh-panel p{margin:7px 0}.hh-field{display:grid;gap:5px;margin:9px 0;font-weight:700}
+#harby-health input,#harby-health select{font:inherit;color:#172b25;border:1px solid #648876;border-radius:8px;min-height:44px;background:white;padding:7px 9px;width:100%;box-sizing:border-box}
+#harby-health input:not([type=checkbox]){text-align:start}#harby-health a:not(.hh-action){color:#175749;text-decoration:underline}
+.hh-result{background:#f0f7f3;padding:12px;border-radius:9px;margin-top:12px;overflow-wrap:anywhere;scroll-margin-top:12px}.hh-result.hh-alert{background:#fff0eb;border:1px solid #9b3f28}.hh-error{color:#9a2e1b;font-weight:700}.hh-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.hh-links a{display:inline-flex;align-items:center}
+@media(max-width:650px){#hh-tools{grid-template-columns:repeat(2,minmax(0,1fr));}}
