@@ -926,7 +926,7 @@
                 chatNoAnswer: 'Sorry, no answer.', chatProblem: 'Sorry, there was a problem.',
                 startTitle: 'Search for a medicine', startText: 'Type a brand or active ingredient above (English or Arabic).',
                 noMedTitle: 'No medicines found', noMedText: 'Try a different spelling or search term',
-                noMedMsg: 'No medicines found. Try a different search term.',
+                searchUnavailable: 'Search is temporarily unavailable. Please try again.',
                 failedTitle: 'Failed to load medicines', failedText: 'Please try refreshing the page',
                 errLoad: 'Error loading medicines: {e}', errSearch: 'Error searching medicines: {e}',
                 searching: 'Searching for medicines...', foundN: 'Found {n} medicines from real-time API',
@@ -964,7 +964,7 @@
                 chatNoAnswer: 'عذرا، لا توجد إجابة.', chatProblem: 'عذرا، حدثت مشكلة.',
                 startTitle: 'ابحث عن دواء', startText: 'اكتب اسم الدواء أو المادة الفعالة بالأعلى (بالإنجليزية أو العربية).',
                 noMedTitle: 'لم يتم العثور على أدوية', noMedText: 'جرّب تهجئة أو كلمة بحث مختلفة',
-                noMedMsg: 'لم يتم العثور على أدوية. جرّب كلمة بحث مختلفة.',
+                searchUnavailable: 'البحث مش متاح مؤقتًا. جرّب مرة تانية.',
                 failedTitle: 'تعذر تحميل الأدوية', failedText: 'يرجى تحديث الصفحة',
                 errLoad: 'خطأ في تحميل الأدوية: {e}', errSearch: 'خطأ في البحث عن الأدوية: {e}',
                 searching: 'جاري البحث عن الأدوية...', foundN: 'تم العثور على {n} دواء',
@@ -994,6 +994,7 @@
         let LANG = 'en';
         try { LANG = localStorage.getItem('lang') === 'ar' ? 'ar' : 'en'; } catch (e) { /* ignore */ }
         let currentView = null;
+        let searchController = null;
 
         function t(key, vars) {
             let s = (I18N[LANG] && I18N[LANG][key]) || I18N.en[key] || key;
@@ -1048,8 +1049,10 @@
                 const r = await fetch('/api/medicines');
                 if (r.ok) allMedicines = await r.json();
             } catch (e) { /* ignore */ }
-            currentView = renderStart;
-            renderStart();
+            if (!searchController) {
+                currentView = renderStart;
+                renderStart();
+            }
             try {
                 const res = await fetch('/api/medicines/stats');
                 const d = await res.json();
@@ -1226,92 +1229,112 @@
         }
 
         function closeDidYouMean() {
-            const o = document.getElementById('dymOverlay');
-            if (!o) return;
-            o.classList.remove('show');
-            setTimeout(() => o.remove(), 250);
+            document.getElementById('dymOverlay')?.remove();
         }
 
-        async function showSuggestion(query) {
+        async function getSuggestion(query, signal) {
             try {
-                const res = await fetch('/api/medicines/suggest?q=' + encodeURIComponent(query));
-                const d = await res.json();
-                if (!d.suggestion) return;
-                closeDidYouMean();
-                const name = escAlt(d.suggestion);
-                const o = document.createElement('div');
-                o.id = 'dymOverlay';
-                o.className = 'dym-overlay';
-                o.innerHTML = '<div class="dym-box" role="dialog" aria-modal="true">' +
-                    '<div class="dym-icon">🤔</div>' +
-                    '<div class="dym-title">' + t('dymTitle') + '</div>' +
-                    '<div class="dym-name"><span dir="auto">' + name + '</span>' + t('qm') + '</div>' +
-                    '<div class="dym-actions">' +
-                    '<button class="dym-yes" id="dymYes">' + t('dymYes', { n: name }) + '</button>' +
-                    '<button class="dym-no" id="dymNo">' + t('dymNo') + '</button></div></div>';
-                document.body.appendChild(o);
-                requestAnimationFrame(() => o.classList.add('show'));
-                document.getElementById('dymYes').onclick = function () {
-                    closeDidYouMean();
-                    document.getElementById('searchInput').value = d.suggestion;
-                    searchMedicines();
-                };
-                document.getElementById('dymNo').onclick = closeDidYouMean;
-                o.addEventListener('click', e => { if (e.target === o) closeDidYouMean(); });
-            } catch (e) { /* no suggestion */ }
+                const res = await fetch('/api/medicines/suggest?q=' + encodeURIComponent(query), { signal });
+                if (!res.ok) return null;
+                const data = await res.json();
+                return typeof data.suggestion === 'string' && data.suggestion.trim() ? data.suggestion : null;
+            } catch (_) {
+                return null;
+            }
+        }
+
+        function displaySuggestion(suggestion, input) {
+            const name = escAlt(suggestion);
+            const overlay = document.createElement('div');
+            overlay.id = 'dymOverlay';
+            overlay.className = 'dym-overlay';
+            overlay.innerHTML = '<div class="dym-box" role="dialog" aria-modal="true" aria-labelledby="dymPrompt">' +
+                '<div class="dym-icon" aria-hidden="true">🤔</div>' +
+                '<div id="dymPrompt"><div class="dym-title">' + t('dymTitle') + '</div>' +
+                '<div class="dym-name"><span dir="auto">' + name + '</span>' + t('qm') + '</div></div>' +
+                '<div class="dym-actions">' +
+                '<button class="dym-yes" id="dymYes">' + t('dymYes', { n: name }) + '</button>' +
+                '<button class="dym-no" id="dymNo">' + t('dymNo') + '</button></div></div>';
+            document.body.appendChild(overlay);
+            requestAnimationFrame(() => overlay.classList.add('show'));
+            const yes = overlay.querySelector('#dymYes');
+            const no = overlay.querySelector('#dymNo');
+            const dismiss = () => { closeDidYouMean(); displayMedicines([]); input.focus(); };
+            yes.onclick = () => { input.value = suggestion; searchMedicines(); };
+            no.onclick = dismiss;
+            overlay.addEventListener('click', event => { if (event.target === overlay) dismiss(); });
+            overlay.addEventListener('keydown', event => {
+                if (event.key === 'Escape') dismiss();
+                if (event.key === 'Tab') {
+                    event.preventDefault();
+                    (document.activeElement === yes ? no : yes).focus();
+                }
+            });
+            yes.focus();
         }
 
         async function searchMedicines() {
-            const query = document.getElementById('searchInput').value.trim();
+            const input = document.getElementById('searchInput');
+            const query = input.value.trim();
             const offersSection = document.getElementById('harby-offers');
             const results = document.getElementById('medicineContainer');
+            const messages = document.getElementById('messages');
             if (query) results.after(offersSection);
             else results.closest('.content').before(offersSection);
 
+            searchController?.abort();
+            const controller = new AbortController();
+            searchController = controller;
+            const isCurrent = () => !controller.signal.aborted && input.value.trim() === query;
+            closeDidYouMean();
+            messages.replaceChildren();
             if (!query) {
                 displayMedicines(allMedicines);
                 return;
             }
 
+            showMessage(t('searching'), 'info');
+            let unavailable = false;
             try {
-                showMessage(t('searching'), 'info');
-
-                // Use the real-time API search
-                const response = await fetch(`/api/medicines/api-search?q=${encodeURIComponent(query)}`);
-
-                if (!response.ok) throw new Error('Failed to search medicines');
-
+                const response = await fetch(`/api/medicines/api-search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
+                if (!response.ok) throw new Error('Search unavailable');
                 const result = await response.json();
-
-                if (result.success && result.products.length > 0) {
-                    // Display real-time results
+                if (!result.success || !Array.isArray(result.products)) throw new Error('Invalid search response');
+                if (!isCurrent()) return;
+                if (result.products.length) {
                     displayRealTimeMedicines(result.products);
                     showMessage(t('foundN', { n: result.products.length }), 'success');
-                } else {
-                    // Fallback to local search if no API results
-                    const filtered = allMedicines.filter(medicine =>
-                        medicine.trade_name.toLowerCase().includes(query.toLowerCase()) ||
-                        (medicine.generic_name && medicine.generic_name.toLowerCase().includes(query.toLowerCase()))
-                    );
-
-                    if (filtered.length > 0) {
-                        displayMedicines(filtered);
-                        showMessage(t('foundLocalN', { n: filtered.length }), 'info');
-                    } else {
-                        displayMedicines([]);
-                        showMessage(t('noMedMsg'), 'error');
-                        showSuggestion(query);
-                    }
+                    return;
                 }
-            } catch (error) {
-                showMessage(t('errSearch', { e: error.message }), 'error');
-                // Fallback to local search
-                const filtered = allMedicines.filter(medicine =>
-                    medicine.trade_name.toLowerCase().includes(query.toLowerCase()) ||
-                    (medicine.generic_name && medicine.generic_name.toLowerCase().includes(query.toLowerCase()))
-                );
+            } catch (_) {
+                if (!isCurrent()) return;
+                unavailable = true;
+            }
+
+            const term = query.toLowerCase();
+            const filtered = allMedicines.filter(medicine =>
+                (medicine.trade_name || '').toLowerCase().includes(term) ||
+                (medicine.generic_name || '').toLowerCase().includes(term));
+            if (filtered.length) {
                 displayMedicines(filtered);
-                if (filtered.length === 0) showSuggestion(query);
+                showMessage(t('foundLocalN', { n: filtered.length }), 'info');
+                return;
+            }
+
+            const suggestion = await getSuggestion(query, controller.signal);
+            if (!isCurrent()) return;
+            messages.replaceChildren();
+            if (suggestion) {
+                currentView = () => displayMedicines([]);
+                results.replaceChildren();
+                displaySuggestion(suggestion, input);
+            } else if (unavailable) {
+                currentView = () => {
+                    results.innerHTML = '<div class="empty-state" role="status"><h3>' + t('searchUnavailable') + '</h3></div>';
+                };
+                currentView();
+            } else {
+                displayMedicines([]);
             }
         }
 

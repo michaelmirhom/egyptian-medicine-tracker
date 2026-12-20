@@ -57,11 +57,13 @@ class MedicinePriceAPI:
             response.raise_for_status()
             
             data = response.json()
-            products = [self._normalize(p) for p in data.get("results", [])]
+            rows = data.get("results") if isinstance(data, dict) else None
+            if not isinstance(rows, list):
+                raise ValueError("Expected a results list")
+            products = [self._normalize(p) for p in rows]
             print(f"[DEBUG] [search_medicines] Found {len(products)} products.")
-            
-            if not products:
-                return False, [], "No medicines found"
+
+            # A completed search with no matches is not an upstream failure.
             return True, products, ""
             
         except requests.exceptions.RequestException as e:
