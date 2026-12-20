@@ -53,6 +53,7 @@
             height: 100%;
             background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.1), transparent);
             animation: shimmer 3s infinite;
+            pointer-events: none;
         }
 
         @keyframes shimmer {
@@ -143,10 +144,18 @@
             }
         }
 
-        .pharmacy-badge {
+        .pharmacy-actions {
             position: absolute;
             top: 20px;
-            right: 20px;
+            right: 100px;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .pharmacy-badge {
             background: linear-gradient(45deg, #e74c3c, #c0392b);
             color: white;
             padding: 10px 20px;
@@ -377,7 +386,6 @@
         html[dir="rtl"] .detail-label, html[dir="rtl"] .detail-value, html[dir="rtl"] .medicine-usage-content, html[dir="rtl"] .alt-result { text-align: right; }
         html[dir="rtl"] .alt-result td { text-align: right; }
         .chat-bubble { unicode-bidi: plaintext; }
-        @media (min-width: 769px) { .pharmacy-badge { right: 100px; } }
         .data-credit {
             margin-top: 10px;
             font-size: 0.72rem;
@@ -563,11 +571,14 @@
                 font-size: 2.5rem;
             }
 
-            .pharmacy-badge {
-                position: static;
-                margin: 10px auto;
-                display: inline-block;
+            .pharmacy-actions {
+                position: relative;
+                inset: auto;
+                margin: 2px auto 10px;
+                width: fit-content;
             }
+
+            .pharmacy-badge { padding-inline: 11px; white-space: nowrap; }
 
             .control-group {
                 flex-direction: column;
@@ -591,10 +602,36 @@
                 padding: 8px;
             }
         }
-        #pharmacy-updates { margin: 14px 20px; padding: 12px 16px; border-radius: 12px; border: 1px solid #c9ddd5; background: #e4f0ec; color: #213f38; }
-        #pharmacy-updates p { white-space: pre-wrap; overflow-wrap: anywhere; }
-        #pharmacy-updates a { color: #305f55; font-weight: 700; display: inline-block; padding: 6px 0; }
-        #pharmacy-updates a[hidden], #pharmacy-updates[hidden], html[lang="ar"] .ph-off-en, html:not([lang="ar"]) .ph-off-ar { display: none; }
+        #pharmacy-updates, #harby-offers { margin: 14px clamp(14px, 3vw, 30px); }
+        #pharmacy-updates { padding: 12px 16px; border-radius: 12px; border: 1px solid #a9c7bd; background: #e4f0ec; color: #213f38; }
+        #pharmacy-updates p { margin-top: 3px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        #harby-offers { padding: clamp(14px, 3vw, 22px); border: 1px solid #d8e5df; border-radius: 14px; background: #f6faf8; color: #213f38; }
+        #harby-offers-title { font-size: clamp(1.13rem, 3vw, 1.4rem); margin-bottom: 5px; }
+        .harby-admin-menu { position: relative; }
+        .harby-admin-menu summary { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 22px; list-style: none; border: 1px solid #a6b3c2; background: #314253; color: #fff; font-size: .86rem; font-weight: 600; cursor: pointer; }
+        .harby-admin-menu summary::-webkit-details-marker { display: none; }
+        .harby-admin-menu summary:hover, .harby-admin-menu[open] summary { background: #465b71; }
+        .harby-admin-menu summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+        .harby-caret { width: 7px; height: 7px; margin-bottom: 3px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+        .harby-admin-menu[open] .harby-caret { transform: rotate(225deg); margin-bottom: -3px; }
+        .harby-admin-link { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); display: flex; align-items: center; min-height: 44px; min-width: 132px; width: max-content; padding: 8px 13px; border-radius: 10px; border: 1px solid #d3ddd7; background: #fff; color: #215448; box-shadow: 0 4px 12px #182a2d47; font-size: .9rem; font-weight: 700; text-underline-offset: 3px; }
+        .harby-admin-link:hover, .harby-admin-link:focus-visible { background: #e4f0ec; }
+        .harby-detail { color: #215448; font-weight: 700; text-underline-offset: 3px; }
+        .harby-explain, .harby-empty { font-size: .9rem; color: #495c55; }
+        .harby-empty { margin-top: 12px; }
+        .harby-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 246px), 1fr)); gap: 10px; margin-top: 12px; }
+        .harby-grid:empty { margin-top: 0; }
+        .harby-card { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; border: 1px solid #dbe7e1; background: #fff; border-radius: 11px; padding: 12px; overflow-wrap: anywhere; }
+        .harby-card.has-photo { grid-template-columns: minmax(0, 1fr) 74px; }
+        .harby-card h3 { font-size: 1rem; }
+        .harby-card p { margin-top: 4px; }
+        .harby-card .harby-price { font-weight: 700; color: #214e42; }
+        .harby-card .harby-price-label, .harby-card .harby-end { color: #4a6158; font-size: .82rem; }
+        .harby-card .harby-description { white-space: pre-wrap; font-size: .9rem; }
+        .harby-card img { grid-column: 2; grid-row: 1; width: 74px; height: 74px; object-fit: cover; border-radius: 8px; }
+        .harby-detail { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -6px; font-size: .9rem; }
+        .content #harby-offers { margin: 20px 0 0; }
+        html[lang="ar"] .harby-en, html:not([lang="ar"]) .harby-ar { display: none; }
     </style>
 </head>
 
@@ -602,7 +639,13 @@
     <div class="container">
         <div class="header">
             <div class="lang-switch" id="langToggle" role="group" aria-label="Language"><span class="lang-thumb"></span><button type="button" id="lgEn" onclick="setLang('en')">EN</button><button type="button" id="lgAr" onclick="setLang('ar')">عربي</button></div>
-            <div class="pharmacy-badge" data-i18n="badge">🏥 Licensed Pharmacy</div>
+            <div class="pharmacy-actions">
+                <div class="pharmacy-badge" data-i18n="badge">🏥 Licensed Pharmacy</div>
+                <details class="harby-admin-menu" id="harby-admin-menu">
+                    <summary><span class="harby-en">Admin</span><span class="harby-ar">الإدارة</span><span class="harby-caret" aria-hidden="true"></span></summary>
+                    <a class="harby-admin-link" href="/pharmacy/admin"><span class="harby-en">Admin Dashboard</span><span class="harby-ar">لوحة تحكم الأدمن</span></a>
+                </details>
+            </div>
             <div class="pharmacy-logo">💊</div>
             <h1 class="pharmacy-name">Harby Pharmacy</h1>
             <div class="doctor-name">DR Michael Harby Mirhom</div>
@@ -610,10 +653,10 @@
         </div>
 
         <aside id="pharmacy-updates" hidden aria-live="polite">
-            <p data-offers-notice dir="auto" hidden></p>
-            <a data-offers-link href="/pharmacy/" hidden><span class="ph-off-en">Harby Pharmacy offers</span><span class="ph-off-ar">عروض صيدلية حربي</span></a>
+            <strong><span class="harby-en">A note from Harby Pharmacy</span><span class="harby-ar">تنبيه من صيدلية حربي</span></strong>
+            <p data-offers-notice dir="auto"></p>
         </aside>
-        <script defer src="/offers-home.js"></script>
+        <script defer src="/offers-home.js?v=4"></script>
 
         <div class="controls">
             <div class="control-group">
@@ -621,6 +664,26 @@
                 <button class="btn btn-primary" onclick="searchMedicines()" data-i18n="search">🔍 Search</button>
             </div>
         </div>
+
+        <section id="harby-offers" aria-labelledby="harby-offers-title">
+            <h2 id="harby-offers-title"><span class="harby-en">Harby Pharmacy offers</span><span class="harby-ar">عروض صيدلية حربي</span></h2>
+            <p class="harby-explain"><span class="harby-en">These offers are from the pharmacy, separate from medicine catalog prices.</span><span class="harby-ar">دي عروض من الصيدلية، مش أسعار دليل الأدوية.</span></p>
+            <p class="harby-empty" id="harby-offers-empty" hidden><span class="harby-en">No active offers right now.</span><span class="harby-ar">مفيش عروض متاحة دلوقتي.</span></p>
+            <p class="harby-empty" id="harby-offers-error" hidden><span class="harby-en">Offers are temporarily unavailable.</span><span class="harby-ar">العروض مش متاحة مؤقتًا.</span></p>
+            <div class="harby-grid" id="harby-offer-cards"></div>
+            <template id="harby-offer-template">
+                <article class="harby-card">
+                    <div>
+                        <h3 data-name dir="auto"></h3>
+                        <div data-price-block hidden><p class="harby-price"><bdi data-price></bdi> <span class="harby-en">EGP</span><span class="harby-ar">جنيه</span></p>
+                        <p class="harby-price-label"><span class="harby-en">Harby Pharmacy offer price</span><span class="harby-ar">سعر العرض في صيدلية حربي</span></p></div>
+                        <p class="harby-description" data-description dir="auto" hidden></p>
+                        <p class="harby-end"><span class="harby-en">Until </span><span class="harby-ar">لحد </span><bdi data-end></bdi> <span class="harby-en">(Egypt time)</span><span class="harby-ar">بتوقيت مصر</span></p>
+                        <a class="harby-detail" data-detail><span class="harby-en">Offer details</span><span class="harby-ar">تفاصيل العرض</span></a>
+                    </div>
+                </article>
+            </template>
+        </section>
 
         <div class="content">
             <div class="stats" id="stats" style="display:none">
@@ -1210,6 +1273,10 @@
 
         async function searchMedicines() {
             const query = document.getElementById('searchInput').value.trim();
+            const offersSection = document.getElementById('harby-offers');
+            const results = document.getElementById('medicineContainer');
+            if (query) results.after(offersSection);
+            else results.closest('.content').before(offersSection);
 
             if (!query) {
                 displayMedicines(allMedicines);
