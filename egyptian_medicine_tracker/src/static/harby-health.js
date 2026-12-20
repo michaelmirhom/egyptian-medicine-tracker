@@ -14,7 +14,7 @@ banner.querySelector('.hh-kicker').textContent=B('صيدلية حربي','Harby 
 $('harby-health-title').textContent=B('صحتك في دقيقة','Your Health in a Minute');
 banner.querySelector('.hh-banner p:last-child').textContent=B('8 أدوات مجانية من صيدلية حربي','8 free tools from Harby Pharmacy');
 nav.setAttribute('aria-label',B('أدوات الصحة','Health tools'));
-banner.querySelector('.hh-note').textContent=B('النتائج للتوعية فقط، مش تشخيص ولا بديل عن الطبيب. الحساب بيتم على جهازك. الموقع ما بيحفظش قراءاتك ولا بيبعتها تلقائيًا.','For education only, not a diagnosis or a substitute for medical advice. Calculations run on your device. The site does not save your readings or send them automatically.');
+banner.querySelector('.hh-note').textContent=B('النتائج للتوعية فقط، مش تشخيص ولا بديل عن الطبيب. الحساب بيتم على جهازك. الموقع ما بيحفظش قراءاتك ولا بيبعتها تلقائيًا. بنعدّ فتح الأداة بس، مش القراءات أو النتائج.','For education only, not a diagnosis or a substitute for medical advice. Calculations run on your device. The site does not save your readings or send them automatically. Only tool openings are counted, not readings or results.');
 const preview=banner.querySelector('.hh-review');
 if(preview)preview.textContent=preview.dataset.status==='reviewed'?B('راجعها د. مايكل','Reviewed by Dr. Michael'):B('نسخة تجريبية لمراجعة د. مايكل. المحتوى لسه ما اتراجعش، وما تستخدمش النسخة دي لاتخاذ قرار طبي.','Staging preview for Dr. Michael. This content is awaiting review. Do not use this preview to make a medical decision.');
 let active = ''; nav.replaceChildren();
@@ -147,6 +147,7 @@ function display(id){
   const opener=nav.querySelector('[data-tool='+id+']');
   if(active===id){cleanup();opener?.focus();return;}
   active=id;
+  window.harbyCountActivity?.({tool:id}); // Only the fixed tool code, never form state.
   const tool=tools[id];
   Array.from(nav.children).forEach(btn=>btn.setAttribute('aria-expanded',String(btn.dataset.tool===id)));
   panel.replaceChildren();panel.hidden=false;
