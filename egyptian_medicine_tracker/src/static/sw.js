@@ -1,7 +1,7 @@
 // Minimal service worker: makes the app installable and shows the page shell
 // if the network is down. Medicine data (/api/*) is never cached, so prices
 // are always live.
-const CACHE = 'harby-shell-v5';
+const CACHE = 'harby-shell-v6';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/icon-192.png'])));
   self.skipWaiting();
