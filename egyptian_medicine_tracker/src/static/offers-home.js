@@ -1,16 +1,4 @@
 'use strict';
-const adminMenu = document.getElementById('harby-admin-menu');
-if (adminMenu) {
-  document.addEventListener('click', (event) => {
-    if (adminMenu.open && !adminMenu.contains(event.target)) adminMenu.open = false;
-  });
-  adminMenu.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape' && adminMenu.open) {
-      adminMenu.open = false;
-      adminMenu.querySelector('summary').focus();
-    }
-  });
-}
 (async () => {
   const section = document.getElementById('harby-offers');
   if (!section) return;
