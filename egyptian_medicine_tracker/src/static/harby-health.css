@@ -19,3 +19,11 @@
 #harby-health input:not([type=checkbox]){text-align:start}#harby-health a:not(.hh-action){color:#175749;text-decoration:underline}
 .hh-result{background:#f0f7f3;padding:12px;border-radius:9px;margin-top:12px;overflow-wrap:anywhere;scroll-margin-top:12px}.hh-result.hh-alert{background:#fff0eb;border:1px solid #9b3f28}.hh-error{color:#9a2e1b;font-weight:700}.hh-links{display:flex;gap:8px;flex-wrap:wrap;margin-top:9px}.hh-links a{display:inline-flex;align-items:center}
 @media(max-width:650px){#hh-tools{grid-template-columns:repeat(2,minmax(0,1fr));}}
+
+#harby-health .hh-result:has(.hh-referral) a.hh-action{background:#215d50;color:#fff;border-color:#215d50;padding-inline:16px}
+#harby-health .hh-result:has(.hh-referral) a.hh-action:focus-visible{outline:3px solid #215d50;outline-offset:3px}
+
+/* Keep an opened panel below the fixed chat control on narrow screens. */
+@media(max-width:560px){#hh-panel{scroll-margin-top:108px}}
+
+#harby-health .hh-referral{font-weight:700}
