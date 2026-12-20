@@ -1,7 +1,7 @@
 // Minimal service worker: makes the app installable and shows the page shell
 // if the network is down. Medicine data (/api/*) is never cached, so prices
 // are always live.
-const CACHE = 'harby-shell-v1';
+const CACHE = 'harby-shell-v2';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(['/', '/icon-192.png'])));
   self.skipWaiting();
@@ -11,10 +11,13 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || req.mode !== 'navigate') return;
+  // Never cache pharmacy offers or private administration responses.
+  if (req.method !== 'GET' || req.mode !== 'navigate' || new URL(req.url).pathname !== '/') return;
   e.respondWith(fetch(req).then(r => {
-    const copy = r.clone();
-    caches.open(CACHE).then(c => c.put('/', copy));
+    if (r.ok) {
+      const copy = r.clone();
+      caches.open(CACHE).then(c => c.put('/', copy));
+    }
     return r;
   }).catch(() => caches.match('/')));
 });
