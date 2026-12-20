@@ -4,7 +4,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Harby Pharmacy - Medicine Price Tracker</title>
+    <title>صيدلية حربي | دليل الأدوية والأسعار في مصر</title>
+    <meta name="description" content="ابحث بالاسم العربي أو الإنجليزي عن الأدوية وأسعارها في مصر، وتابع عروض وتنبيهات صيدلية حربي.">
+    <link rel="canonical" href="https://egyptian-medicine-tracker.onrender.com/">
+    <meta name="google-site-verification" content="qLCnYuPLigqJ-v4YkZZ8NnwgxqUuXWaCAxV5aHoWk_c">
     <link rel="manifest" href="/manifest.json">
     <meta name="theme-color" content="#667eea">
     <link rel="icon" type="image/png" href="/icon-192.png">
@@ -647,7 +650,7 @@
             <strong><span class="harby-en">A note from Harby Pharmacy</span><span class="harby-ar">تنبيه من صيدلية حربي</span></strong>
             <p data-offers-notice dir="auto"></p>
         </aside>
-        <script defer src="/offers-home.js?v=5"></script>
+        <script defer src="/offers-home.js?v=7"></script>
 
         <div class="controls">
             <div class="control-group">
@@ -1303,6 +1306,8 @@
                 if (!isCurrent()) return;
                 if (result.products.length) {
                     displayRealTimeMedicines(result.products);
+                    const catalogId = Number(result.products[0]?.id);
+                    if (Number.isSafeInteger(catalogId) && catalogId > 0) window.harbyCountActivity?.({search: catalogId});
                     showMessage(t('foundN', { n: result.products.length }), 'success');
                     return;
                 }

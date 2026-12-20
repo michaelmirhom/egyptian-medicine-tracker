@@ -1,4 +1,9 @@
 'use strict';
+window.harbyCountActivity = data => {
+  fetch('/pharmacy/activity', {method:'POST', credentials:'omit', keepalive:true,
+    headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)}).catch(() => {});
+};
+if (location.pathname === '/') window.harbyCountActivity({page:'catalog'});
 (async () => {
   const section = document.getElementById('harby-offers');
   if (!section) return;
