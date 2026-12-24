@@ -628,16 +628,15 @@
         .harby-card img { grid-column: 2; grid-row: 1; width: 74px; height: 74px; object-fit: cover; border-radius: 8px; }
         .harby-detail { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -6px; font-size: .9rem; }
         .content #harby-offers { margin: 20px 0 0; }
-        .harby-bot-card { margin: 14px clamp(14px, 3vw, 30px) 18px; padding: clamp(14px, 2.5vw, 20px); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; border: 1px solid #cbd9e4; border-radius: 14px; background: #f1f6fb; color: #203448; }
-        .harby-bot-card h2 { font-size: clamp(1.02rem, 2.6vw, 1.3rem); line-height: 1.35; margin-bottom: 4px; }
-        .harby-bot-card p { color: #3b5063; line-height: 1.45; font-size: .9rem; }
-        .harby-bot-actions { display: flex; align-items: center; flex-wrap: wrap; column-gap: 12px; }
-        .harby-bot-open, .harby-bot-privacy { min-height: 44px; max-width: 100%; display: inline-flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 700; line-height: 1.25; }
-        .harby-bot-open { padding: 0 13px; background: #24496e; color: #fff; border-radius: 10px; text-decoration: none; }
-        .harby-bot-open:hover { background: #173956; }
-        .harby-bot-open svg { width: 18px; height: 18px; flex: none; }
-        .harby-bot-privacy { color: #24496e; text-underline-offset: 3px; }
-        .harby-bot-actions a:focus-visible { outline: 3px solid #162f48; outline-offset: 3px; }
+        .harby-bot-dock { position: fixed; z-index: 100; left: max(14px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: flex-start; gap: 5px; direction: ltr; }
+        .harby-bot-dock a.harby-wa-float { position: static; max-width: 100%; white-space: normal; }
+        .harby-bot-dock .harby-bot-wa span { min-width: 0; }
+        @media (min-width: 381px) and (max-width: 470px) { .harby-bot-dock { max-width: calc(50vw - 18px); } }
+        .harby-bot-dock .harby-bot-privacy { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 10px; border: 1px solid #d3e4dc; border-radius: 99px; background: #fff; box-shadow: 0 2px 8px #14302724; color: #174936; font: 700 12px/1.2 system-ui, sans-serif; text-underline-offset: 2px; }
+        .harby-bot-dock .harby-bot-privacy:focus-visible { outline: 3px solid #172b25; outline-offset: 2px; }
+        html body:has(.harby-bot-dock) { padding-bottom: calc(104px + env(safe-area-inset-bottom)); }
+        @media (max-width: 380px) { .harby-bot-dock { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 55px); } html body:has(.harby-bot-dock) { padding-bottom: calc(159px + env(safe-area-inset-bottom)); } }
+        @media (min-width: 381px) and (max-width: 414px) { html:not([lang="ar"]) .harby-bot-dock { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 55px); } html:not([lang="ar"]) body:has(.harby-bot-dock) { padding-bottom: calc(159px + env(safe-area-inset-bottom)); } }
         html[lang="ar"] .harby-en, html:not([lang="ar"]) .harby-ar { display: none; }
     </style>
     <link rel="stylesheet" href="/harby-whatsapp.css?v=1">
@@ -669,17 +668,6 @@
                 <button class="btn btn-primary" onclick="searchMedicines()" data-i18n="search">🔍 Search</button>
             </div>
         </div>
-
-        <section class="harby-bot-card" aria-labelledby="harby-bot-title">
-            <div>
-                <h2 id="harby-bot-title"><span lang="en" dir="ltr">AI Assistance 24 hours</span></h2>
-                <p><span class="harby-ar" lang="ar">اسأل عن المكان والمواعيد في أي وقت</span><span class="harby-en" lang="en">Ask about the location and hours anytime.</span></p>
-            </div>
-            <div class="harby-bot-actions">
-                <a class="harby-bot-open" href="https://wa.me/201001583860" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" focusable="false"><path d="M4 5h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="M7 11h2m2 0h2m2 0h2"/></svg><span class="harby-ar" lang="ar">افتح المساعد الآلي على واتساب</span><span class="harby-en" lang="en">Open automated assistant on WhatsApp</span></a>
-                <a class="harby-bot-privacy" href="/privacy/whatsapp/"><span class="harby-ar" lang="ar">إشعار الخصوصية</span><span class="harby-en" lang="en">Privacy notice</span></a>
-            </div>
-        </section>
 
         <section id="harby-health" dir="rtl" lang="ar" aria-labelledby="harby-health-title" hidden>
             <header class="hh-banner"><p class="hh-kicker">صيدلية حربي</p><h2 id="harby-health-title">صحتك في دقيقة</h2><p>9 أدوات مجانية من صيدلية حربي</p></header>
@@ -1571,6 +1559,10 @@
     <script>
         if ('serviceWorker' in navigator) { window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () { }); }); }
     </script>
+    <aside class="harby-bot-dock" aria-label="AI Assistance 24 hours">
+        <a class="harby-bot-privacy" href="/privacy/whatsapp/"><span class="harby-ar" lang="ar" dir="rtl">إشعار الخصوصية</span><span class="harby-en" lang="en">Privacy notice</span></a>
+        <a class="harby-wa-float harby-bot-wa" href="https://wa.me/201001583860" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.7-.8L4 20.5l1.3-4.2a8.5 8.5 0 1 1 15.2-4.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.3 8.2c.3-.3.5 0 .7.4l.7 1.4c.1.3-.1.5-.5.9.4.9 1.3 1.8 2.3 2.2.4-.4.7-.7 1-.5l1.5.7c.4.2.5.4.3.7-.4 1-1.2 1.4-2.3 1.1-2.8-.8-4.9-2.9-5-5 0-.8.4-1.5 1.3-1.9Z" fill="currentColor"/></svg><span lang="en" dir="ltr">AI Assistance 24 hours</span></a>
+    </aside>
     <a class="harby-wa-float" href="https://wa.me/201229801802" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 8.7 8.7 0 0 1-3.7-.8L4 20.5l1.3-4.2a8.5 8.5 0 1 1 15.2-4.8Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M9.3 8.2c.3-.3.5 0 .7.4l.7 1.4c.1.3-.1.5-.5.9.4.9 1.3 1.8 2.3 2.2.4-.4.7-.7 1-.5l1.5.7c.4.2.5.4.3.7-.4 1-1.2 1.4-2.3 1.1-2.8-.8-4.9-2.9-5-5 0-.8.4-1.5 1.3-1.9Z" fill="currentColor"/></svg><span class="harby-ar" lang="ar">واتساب الصيدلية</span><span class="harby-en" lang="en">Pharmacy WhatsApp</span></a>
 </body>
 
