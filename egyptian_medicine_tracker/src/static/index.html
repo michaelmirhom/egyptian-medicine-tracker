@@ -959,7 +959,7 @@
                 genericNA: 'Generic name not available', regNo: 'Registration No:', applicant: 'Applicant:',
                 source: 'Source:', lastUpdated: 'Last Updated:', company: 'Company:', components: 'Components:',
                 priceNA: 'Price not available', descNA: 'Description not available', na: 'N/A', never: 'Never',
-                usage: '💊 Usage & Indications', realtime: 'Real-time API', egp: 'EGP',
+                searchSuggestions: 'Possible search spellings', usage: '💊 Usage & Indications', realtime: 'Real-time API', egp: 'EGP',
                 cheaper: '💰 Cheaper alternatives', lookingAlt: 'Looking for cheaper options...',
                 noPriceData: 'No Egyptian price data to compare for this medicine.',
                 lowest: 'No cheaper option with the same ingredient ({a}) and strength. This is already the lowest price.',
@@ -997,7 +997,7 @@
                 genericNA: 'الاسم العلمي غير متوفر', regNo: 'رقم التسجيل:', applicant: 'الجهة المقدمة:',
                 source: 'المصدر:', lastUpdated: 'آخر تحديث:', company: 'الشركة:', components: 'المكونات:',
                 priceNA: 'السعر غير متوفر', descNA: 'الوصف غير متوفر', na: 'غير متوفر', never: 'أبدا',
-                usage: '💊 الاستخدامات والدواعي', realtime: 'واجهة مباشرة', egp: 'جنيه',
+                searchSuggestions: 'تهجئات مقترحة للبحث', usage: '💊 الاستخدامات والدواعي', realtime: 'واجهة مباشرة', egp: 'جنيه',
                 cheaper: '💰 بدائل أرخص', lookingAlt: 'جاري البحث عن بدائل أرخص...',
                 noPriceData: 'لا توجد بيانات أسعار مصرية للمقارنة لهذا الدواء.',
                 lowest: 'لا يوجد بديل أرخص بنفس المادة الفعالة ({a}) ونفس التركيز. هذا هو أقل سعر.',
@@ -1177,13 +1177,13 @@
 
             container.innerHTML = products.map(product => `
                 <div class="medicine-card">
-                    <div class="medicine-name">${product.trade_name || product.name}</div>
+                    <div class="medicine-name">${escAlt(product.trade_name || product.name)}</div>
                     <div class="medicine-generic">${product.description ? product.description.substring(0, 100) + '...' : t('descNA')}</div>
                     
                     <div class="medicine-details">
                         <div class="detail-item">
                             <div class="detail-label">${t('company')}</div>
-                            <div class="detail-value">${product.company || t('na')}</div>
+                            <div class="detail-value">${escAlt(product.company || t('na'))}</div>
                         </div>
                         <div class="detail-item">
                             <div class="detail-label">${t('components')}</div>
@@ -1191,28 +1191,28 @@
                         </div>
                         <div class="detail-item">
                             <div class="detail-label">${t('source')}</div>
-                            <div class="detail-value">${product.source || t('realtime')}</div>
+                            <div class="detail-value">${escAlt(product.source || t('realtime'))}</div>
                         </div>
                         <div class="detail-item">
                             <div class="detail-label">${t('lastUpdated')}</div>
-                            <div class="detail-value">${formatDate((toDate(product.last_updated) || new Date()).toISOString())}</div>
+                            <div class="detail-value">${toDate(product.last_updated) ? formatDate(toDate(product.last_updated).toISOString()) : t('na')}</div>
                         </div>
                     </div>
                     
                     <div class="medicine-price">
-                        ${product.price ? `${product.price} ${(product.currency && product.currency !== 'EGP') ? product.currency : t('egp')}` : t('priceNA')}
+                        ${product.price ? `${escAlt(product.price)} ${escAlt((product.currency && product.currency !== 'EGP') ? product.currency : t('egp'))}` : t('priceNA')}
                     </div>
                     
-                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent((product.trade_name || product.name))}')">${t('cheaper')}</button>
+                    <button class="alt-btn" onclick="showAlternatives(this, '${encodeURIComponent(product.trade_name || product.name).replace(/'/g, '%27')}')">${t('cheaper')}</button>
                     <div class="alt-result"></div>
 
                     ${product.usage && product.usage !== 'Usage information not available' ? `<div class="medicine-usage">
                         <div class="medicine-usage-title">${t('usage')}</div>
-                        <div class="medicine-usage-content">${product.usage}</div>
+                        <div class="medicine-usage-content">${escAlt(product.usage)}</div>
                     </div>` : ''}
                     
                     ${product.image ? `<div class="medicine-image-container">
-                        <img src="${product.image}" alt="Medicine" class="medicine-image" onerror="this.style.display='none'">
+                        <img src="${escAlt(product.image)}" alt="Medicine" class="medicine-image" onerror="this.style.display='none'">
                     </div>` : ''}
                 </div>
             `).join('');
@@ -1255,17 +1255,6 @@
 
         function closeDidYouMean() {
             document.getElementById('dymOverlay')?.remove();
-        }
-
-        async function getSuggestion(query, signal) {
-            try {
-                const res = await fetch('/api/medicines/suggest?q=' + encodeURIComponent(query), { signal });
-                if (!res.ok) return null;
-                const data = await res.json();
-                return typeof data.suggestion === 'string' && data.suggestion.trim() ? data.suggestion : null;
-            } catch (_) {
-                return null;
-            }
         }
 
         function displaySuggestion(suggestion, input) {
@@ -1320,12 +1309,14 @@
 
             showMessage(t('searching'), 'info');
             let unavailable = false;
+            let suggestions = [];
             try {
                 const response = await fetch(`/api/medicines/api-search?q=${encodeURIComponent(query)}`, { signal: controller.signal });
                 if (!response.ok) throw new Error('Search unavailable');
                 const result = await response.json();
                 if (!result.success || !Array.isArray(result.products)) throw new Error('Invalid search response');
                 if (!isCurrent()) return;
+                suggestions = Array.isArray(result.suggestions) ? result.suggestions.filter(item => typeof item === 'string') : [];
                 if (result.products.length) {
                     displayRealTimeMedicines(result.products);
                     const catalogId = Number(result.products[0]?.id);
@@ -1348,13 +1339,18 @@
                 return;
             }
 
-            const suggestion = await getSuggestion(query, controller.signal);
+            const suggestion = suggestions.length === 1 ? suggestions[0] : null;
             if (!isCurrent()) return;
             messages.replaceChildren();
             if (suggestion) {
                 currentView = () => displayMedicines([]);
                 results.replaceChildren();
                 displaySuggestion(suggestion, input);
+            } else if (suggestions.length > 1) {
+                currentView = () => {
+                    results.textContent = t('searchSuggestions') + ': ' + suggestions.join(', ');
+                };
+                currentView();
             } else if (unavailable) {
                 currentView = () => {
                     results.innerHTML = '<div class="empty-state" role="status"><h3>' + t('searchUnavailable') + '</h3></div>';
