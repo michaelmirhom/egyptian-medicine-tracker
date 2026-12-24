@@ -13,7 +13,7 @@ from flask import Blueprint, request, jsonify
 from fuzzywuzzy import fuzz
 from src.models.medicine import Medicine, db
 from src.services.medicine_api import medicine_api
-from src.services import eg_drugs_db, chat_nlu
+from src.services import catalogue_search, eg_drugs_db, chat_nlu
 from src.services.rxnav_api import rxnav_api
 from src.services.usage_fallback import get_usage_generic, get_local_usage
 from src.services.name_resolver import arabic_to_english, is_arabic_text
@@ -145,65 +145,27 @@ def search_medicines():
 
 @medicine_bp.route('/medicines/api-search', methods=['GET'])
 def api_search_medicines():
-    """Search medicines using external API for real-time data, with comprehensive medical information for every product."""
-    query = request.args.get('q', '')
+    """Search the bundled catalogue without contacting external services."""
+    query = request.args.get('q', '').strip()
     if not query:
         return jsonify({'error': 'Query parameter q is required'}), 400
-    
-    cleaned_query = clean_medicine_name(query)
-    cleaned_query = re.sub(r'\b\d+\b', '', cleaned_query).strip()
-    
-    # Get real-time data from external API
-    success, products, error = medicine_api.search_and_get_details(query)
-    if not success:
-        return jsonify({'error': error}), 500
-    
-    # Filter products for relevance
-    filtered_products = []
-    for product in products:
-        trade_name = (product.get('trade_name') or product.get('name') or '').lower()
-        generic_name = (product.get('generic_name') or '').lower()
-        # Substring match or fuzzy match >80
-        if cleaned_query in trade_name or cleaned_query in generic_name or \
-           fuzz.partial_ratio(cleaned_query, trade_name) > 80 or fuzz.partial_ratio(cleaned_query, generic_name) > 80:
-            filtered_products.append(product)
-    
-    # If no filtered products, fallback to all products
-    if not filtered_products:
-        filtered_products = products
-    
-    # Format the response with comprehensive information for every product
-    formatted_products = []
-    for product in filtered_products:
-        product_name = product.get('name', '')
-        generic_name = extract_generic_name_from_trade_name(product_name)
-        # Get comprehensive medical information for every product
-        medical_info = get_comprehensive_medical_info(product_name, generic_name, query)
-        # Merge/override with any info already present in the product
-        if 'components' in product and product['components']:
-            medical_info['active_ingredients'] = product['components']
-        if 'desc' in product and product['desc']:
-            medical_info['usage'] = product['desc']
-        formatted_product = {
-            'id': product.get('id'),
-            'trade_name': product.get('name', ''),
-            'price': product.get('price'),
-            'currency': 'EGP',
-            'image': product.get('image'),
-            'description': product.get('desc', ''),
-            'components': product.get('components', []),
-            'company': product.get('company', ''),
-            'usage': medical_info['usage'],
-            'source': 'External API',
-            'last_updated': time.time(),
-            'medical_info': medical_info
-        }
-        formatted_products.append(formatted_product)
-    
+    if len(query) > catalogue_search.MAX_QUERY_LENGTH:
+        return jsonify({'error': 'Search query is too long'}), 400
+    try:
+        products, suggestions = catalogue_search.search(query)
+    except catalogue_search.CatalogueUnavailable:
+        return jsonify({'error': 'Local medicine catalogue temporarily unavailable'}), 503
     return jsonify({
         'success': True,
-        'products': formatted_products,
-        'count': len(formatted_products)
+        'products': products,
+        'count': len(products),
+        'suggestions': suggestions,
+        'dataset': {
+            'name': 'eg-drugs', 'creator': 'Mahmoud Mohamed',
+            'source_url': catalogue_search.DATASET, 'license': 'CC BY 4.0',
+            'license_url': catalogue_search.LICENSE,
+            'changes': 'Selected records and reformatted fields.',
+        },
     })
 
 def get_comprehensive_medical_info(trade_name: str, generic_name: str, original_query: str) -> dict:
